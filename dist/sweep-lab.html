@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ABC-04 形态生成器 · 扫掠</title>
+<style>
+:root{
+  --abc-bg:#faf9f6; --abc-ink:#1c1b19; --abc-mute:#6a6155; --abc-line:#e4e0d6;
+  --abc-acc:#b3541e; --abc-blue:#2b4f81; --abc-soft:#f1ede4;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--abc-bg);color:var(--abc-ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--abc-acc);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(14px,3vw)}
+header{padding:18px 0 10px;border-bottom:1px solid var(--abc-line)}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:600}
+.sub{margin:4px 0 0;color:var(--abc-mute);font-size:13.5px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.nav a{display:inline-flex;align-items:center;border:1px solid #cfd9e6;border-radius:8px;padding:6px 11px;font-size:13.5px;min-height:36px;text-decoration:none;color:var(--abc-blue);background:#f6f9fc}
+.nav a:hover{background:#e8f0f9}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.tabs button{background:none;border:1px solid var(--abc-line);border-radius:8px;padding:7px 11px;font-size:13.5px;min-height:38px}
+.tabs button.on{background:var(--abc-blue);color:#fff;border-color:var(--abc-blue)}
+main.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.9fr);gap:18px;padding-top:16px;padding-bottom:28px;align-items:start}
+.panel{background:#fff;border:1px solid var(--abc-line);border-radius:12px;padding:12px}
+canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);border:1px solid var(--abc-line);touch-action:none;cursor:grab}
+#cv3d{height:380px}
+.ctrl{margin-top:10px}
+.ctrl h4{margin:10px 0 4px;font-size:13px;color:var(--abc-mute);font-weight:500}
+.row{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(120px,2fr) 58px;gap:8px;align-items:center;margin:4px 0}
+.row label{font-size:13px}
+.row input[type=range]{width:100%}
+.row output{font-size:12.5px;color:var(--abc-mute);text-align:right;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.chips button{background:var(--abc-soft);border:1px solid var(--abc-line);border-radius:8px;padding:5px 10px;font-size:13px}
+.chips button.on{background:var(--abc-blue);color:#fff;border-color:var(--abc-blue)}
+.expr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}
+.expr input{width:100%;border:1px solid var(--abc-line);border-radius:6px;padding:5px 7px;font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;background:#fff}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.toolbar button{background:#fff;border:1px solid var(--abc-line);border-radius:8px;padding:6px 10px;font-size:13px;min-height:36px}
+.toolbar button:hover{background:var(--abc-soft)}
+.info{font-size:13px;line-height:1.5}
+.info h3{margin:12px 0 4px;font-size:13px;color:var(--abc-mute);font-weight:600}
+.info p{margin:0}
+.kv{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,1.6fr);gap:8px;padding:3px 0;border-bottom:1px solid #f3f0e9}
+.kv span{color:var(--abc-mute)}
+.kv b{font-weight:500;word-break:break-word;font-variant-numeric:tabular-nums}
+.eqbox{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:14.5px;line-height:1.45;background:var(--abc-soft);border-radius:8px;padding:8px 10px;overflow-x:auto;color:var(--abc-ink)}
+.eqbox math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif}
+.eqbox mtext{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:13px}
+.status{font-size:12.5px;color:var(--abc-mute);margin-top:6px}
+.qa{margin-top:4px;font-size:13px}
+.qa summary{cursor:pointer;line-height:1.5}
+.qa p{margin:6px 0 0;padding:7px 9px;background:var(--abc-soft);border-radius:6px;line-height:1.55}
+.bad{color:var(--abc-acc)}
+@media (max-width:820px){
+  main.wrap{grid-template-columns:1fr}
+  #cv3d{height:300px}
+  .expr{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ABC-04 形态生成器 · 扫掠</h1>
+    <p class="sub">截面 C(u) + 路径 γ(v) + 扭转 θ(v) + 缩放 s(v) → 曲面 S(u,v)。改变一个函数，看形态怎么变；什么时候管子会自己穿过去（折叠）？</p>
+    <nav class="nav">
+      <a href="abc-hub.html">← ABC 首页</a>
+      <a href="surface-lab.html">← 曲面与实体实验室</a>
+      <a href="surface-fit.html">曲面拟合（反求） →</a>
+      <a href="surface-convert.html">表达转换（隐式/参数/网格） →</a>
+      <a href="surface-map.html">曲面分类地图 →</a>
+      <a href="dimension-lab.html">维度实验室</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel">
+    <canvas id="cv3d"></canvas>
+    <div class="ctrl" id="controls"></div>
+    <div class="toolbar">
+      <button type="button" id="btnReset">复位</button>
+      <button type="button" id="btnPng">导出 PNG</button>
+    </div>
+    <p class="status" id="status"></p>
+  </section>
+  <aside class="panel info" id="info"></aside>
+</main>
+<script>
+/* dimension-engine.js */
+/* dimension-engine.js — N 维线性代数与投影内核（无 DOM，Node / 浏览器通用）
+ *
+ * ABC-03 维度实验室的地基。只做“向量与矩阵”的数学，不碰界面。
+ * 约定：向量 = number[]；矩阵 = 行主序 number[][]；角度一律弧度。
+ *
+ * 用法：
+ *   浏览器直接引本文件（HTML 里一个 script 标签）→ globalThis.DimEngine
+ *   Node    const DE = require('./core/dimension-engine.js')
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DimEngine = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var EPS = 1e-12;
+
+  function fail(msg, code) {
+    var e = new Error(msg);
+    e.code = code || 'DIM_ENGINE_ERROR';
+    throw e;
+  }
+
+  /* ---------- 基本校验 ---------- */
+  function checkVector(v, label) {
+    if (!Array.isArray(v)) fail((label || 'vector') + ' must be an array', 'BAD_VECTOR');
+    for (var i = 0; i < v.length; i++) {
+      if (typeof v[i] !== 'number' || !isFinite(v[i])) {
+        fail((label || 'vector') + '[' + i + '] must be a finite number', 'BAD_VECTOR');
+      }
+    }
+    return v.length;
+  }
+
+  function sameLength(a, b, label) {
+    if (a.length !== b.length) {
+      fail((label || 'dimension mismatch') + ': ' + a.length + ' vs ' + b.length, 'DIM_MISMATCH');
+    }
+  }
+
+  function checkMatrix(M, label) {
+    if (!Array.isArray(M) || !M.length) fail((label || 'matrix') + ' must be a non-empty 2-D array', 'BAD_MATRIX');
+    var cols = checkVector(M[0], (label || 'matrix') + '[0]');
+    for (var r = 1; r < M.length; r++) {
+      if (checkVector(M[r], (label || 'matrix') + '[' + r + ']') !== cols) {
+        fail((label || 'matrix') + ' rows have unequal length', 'BAD_MATRIX');
+      }
+    }
+    return { rows: M.length, cols: cols };
+  }
+
+  /* ---------- 向量 ---------- */
+  function createVector(n, fill) {
+    if (!(n >= 0) || Math.floor(n) !== n) fail('createVector: n must be a non-negative integer', 'BAD_DIM');
+    var v = new Array(n);
+    var f = fill === undefined ? 0 : fill;
+    for (var i = 0; i < n; i++) v[i] = typeof f === 'function' ? f(i) : f;
+    return v;
+  }
+
+  function dot(a, b) {
+    sameLength(a, b, 'dot');
+    checkVector(a, 'dot.a');
+    var s = 0;
+    for (var i = 0; i < a.length; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function norm(v) {
+    checkVector(v, 'norm');
+    var s = 0;
+    for (var i = 0; i < v.length; i++) s += v[i] * v[i];
+    return Math.sqrt(s);
+  }
+
+  function normalize(v) {
+    var n = norm(v);
+    if (n < EPS) fail('normalize: zero vector cannot be normalized', 'ZERO_VECTOR');
+    return v.map(function (x) { return x / n; });
+  }
+
+  function scale(v, k) {
+    checkVector(v, 'scale');
+    return v.map(function (x) { return x * k; });
+  }
+
+  function add(a, b) {
+    sameLength(a, b, 'add');
+    return a.map(function (x, i) { return x + b[i]; });
+  }
+
+  function sub(a, b) {
+    sameLength(a, b, 'sub');
+    return a.map(function (x, i) { return x - b[i]; });
+  }
+
+  function distance(a, b) {
+    return norm(sub(a, b));
+  }
+
+  /* ---------- 矩阵 ---------- */
+  function identity(n) {
+    if (!(n >= 1) || Math.floor(n) !== n) fail('identity: n must be a positive integer', 'BAD_DIM');
+    var M = createVector(n, function () { return createVector(n, 0); });
+    for (var i = 0; i < n; i++) M[i][i] = 1;
+    return M;
+  }
+
+  function transpose(A) {
+    var d = checkMatrix(A, 'transpose');
+    var T = createVector(d.cols, function () { return createVector(d.rows, 0); });
+    for (var i = 0; i < d.rows; i++) for (var j = 0; j < d.cols; j++) T[j][i] = A[i][j];
+    return T;
+  }
+
+  function multiplyMatrix(A, B) {
+    var a = checkMatrix(A, 'multiplyMatrix.A'), b = checkMatrix(B, 'multiplyMatrix.B');
+    if (a.cols !== b.rows) fail('multiplyMatrix: inner dimensions ' + a.cols + ' vs ' + b.rows, 'DIM_MISMATCH');
+    var out = createVector(a.rows, function () { return createVector(b.cols, 0); });
+    for (var i = 0; i < a.rows; i++) {
+      for (var j = 0; j < b.cols; j++) {
+        var s = 0;
+        for (var k = 0; k < a.cols; k++) s += A[i][k] * B[k][j];
+        out[i][j] = s;
+      }
+    }
+    return out;
+  }
+
+  /* 矩阵 × 向量：M 为 m×n，v 为 n → 结果 m */
+  function multiplyVector(M, v) {
+    var d = checkMatrix(M, 'multiplyVector.M');
+    var n = checkVector(v, 'multiplyVector.v');
+    if (d.cols !== n) fail('multiplyVector: cols ' + d.cols + ' vs vector ' + n, 'DIM_MISMATCH');
+    var out = new Array(d.rows);
+    for (var i = 0; i < d.rows; i++) {
+      var s = 0;
+      for (var j = 0; j < n; j++) s += M[i][j] * v[j];
+      out[i] = s;
+    }
+    return out;
+  }
+
+  /* 把矩阵的每一行当基向量，作用到一个向量上：rows · v → 结果长度 = 行数（观察/投影用） */
+  function applyBasis(basis, v) {
+    return multiplyVector(basis, v);
+  }
+
+  /* ---------- 旋转：Givens 平面旋转 ----------
+   * createRotation(n, i, j, theta) 返回 n×n 正交矩阵，只在 (i,j) 平面转 theta。
+   * 约定：active rotation，作用在列向量上；R^T R = I，det = 1。
+   * 第 i 行：cos·x_i - sin·x_j；第 j 行：sin·x_i + cos·x_j。
+   */
+  function createRotation(n, i, j, theta) {
+    if (!(n >= 2) || Math.floor(n) !== n) fail('createRotation: n must be an integer ≥ 2', 'BAD_DIM');
+    if (i === j) fail('createRotation: plane axes must differ', 'BAD_AXES');
+    if (i < 0 || j < 0 || i >= n || j >= n) fail('createRotation: axis index out of range', 'BAD_AXES');
+    if (typeof theta !== 'number' || !isFinite(theta)) fail('createRotation: theta must be finite radians', 'BAD_ANGLE');
+    var R = identity(n), c = Math.cos(theta), s = Math.sin(theta);
+    R[i][i] = c; R[i][j] = -s;
+    R[j][i] = s; R[j][j] = c;
+    return R;
+  }
+
+  function rotatePlane(v, i, j, theta) {
+    var n = checkVector(v, 'rotatePlane.v');
+    if (i === j) fail('rotatePlane: plane axes must differ', 'BAD_AXES');
+    if (i < 0 || j < 0 || i >= n || j >= n) fail('rotatePlane: axis index out of range', 'BAD_AXES');
+    if (typeof theta !== 'number' || !isFinite(theta)) fail('rotatePlane: theta must be finite radians', 'BAD_ANGLE');
+    var out = v.slice(), c = Math.cos(theta), s = Math.sin(theta);
+    out[i] = c * v[i] - s * v[j];
+    out[j] = s * v[i] + c * v[j];
+    return out;
+  }
+
+  /* 依次在多个平面旋转：moves = [{i,j,theta}, ...]。后做的在前（等价于 R_k ... R_1 v） */
+  function rotatePlanes(v, moves) {
+    var out = v.slice();
+    for (var k = 0; k < (moves || []).length; k++) {
+      out = rotatePlane(out, moves[k].i, moves[k].j, moves[k].theta);
+    }
+    return out;
+  }
+
+  /* ---------- 正交化：Gram-Schmidt，给任意一组向量做标准正交化 ---------- */
+  function gramSchmidt(vectors) {
+    if (!Array.isArray(vectors) || !vectors.length) fail('gramSchmidt: need at least one vector', 'BAD_VECTOR');
+    var basis = [];
+    for (var k = 0; k < vectors.length; k++) {
+      var u = vectors[k].slice();
+      if (checkVector(u, 'gramSchmidt[' + k + ']') === 0) fail('gramSchmidt: empty vector', 'BAD_VECTOR');
+      for (var b = 0; b < basis.length; b++) {
+        var proj = dot(u, basis[b]);
+        for (var i = 0; i < u.length; i++) u[i] -= proj * basis[b][i];
+      }
+      var n = norm(u);
+      if (n < 1e-9) fail('gramSchmidt: vectors are linearly dependent at #' + k, 'DEPENDENT_BASIS');
+      basis.push(u.map(function (x) { return x / n; }));
+    }
+    return basis;
+  }
+
+  function isOrthonormal(basis, tol) {
+    var t = tol === undefined ? 1e-9 : tol;
+    try {
+      for (var a = 0; a < basis.length; a++) {
+        for (var b = 0; b < basis.length; b++) {
+          var d = dot(basis[a], basis[b]);
+          var want = a === b ? 1 : 0;
+          if (Math.abs(d - want) > t) return false;
+        }
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- 投影 ---------- */
+
+  /* 正交投影：basis 是 k 个正交归一的观察向量（k ≤ n），v ∈ R^n → 结果 ∈ R^k
+   * 等价于把 v 在这组标准正交基上取坐标。若 basis 不是正交归一，抛 DEPENDENT/NOT_ORTHONORMAL。 */
+  function projectOrthographic(v, basis, opts) {
+    var n = checkVector(v, 'projectOrthographic.v');
+    if (!Array.isArray(basis) || !basis.length) fail('projectOrthographic: basis must be a non-empty array', 'BAD_BASIS');
+    var k = basis.length;
+    for (var b = 0; b < k; b++) {
+      if (checkVector(basis[b], 'projectOrthographic.basis[' + b + ']') !== n) {
+        fail('projectOrthographic: basis[' + b + '] length must equal vector length ' + n, 'DIM_MISMATCH');
+      }
+    }
+    if (k > n) fail('projectOrthographic: basis size ' + k + ' exceeds ambient dimension ' + n, 'BAD_BASIS');
+    if (!isOrthonormal(basis, (opts && opts.tol) || 1e-8)) {
+      fail('projectOrthographic: basis must be orthonormal (use gramSchmidt first)', 'NOT_ORTHONORMAL');
+    }
+    return multiplyVector(basis, v);
+  }
+
+  /* 一般线性映射：y = M x + b。M 为 k×n，x ∈ R^n，b 可选（长度 k）。 */
+  function projectLinear(v, matrix, bias) {
+    var n = checkVector(v, 'projectLinear.v');
+    var d = checkMatrix(matrix, 'projectLinear.matrix');
+    if (d.cols !== n) fail('projectLinear: matrix cols ' + d.cols + ' vs vector ' + n, 'DIM_MISMATCH');
+    var y = multiplyVector(matrix, v);
+    if (bias) {
+      if (bias.length !== d.rows) fail('projectLinear: bias length must match output rows', 'DIM_MISMATCH');
+      y = add(y, bias);
+    }
+    return y;
+  }
+
+  /* 透视投影：把 N 维点（至少 3 维）经相机坐标变换后做透视除法。
+   * options: {
+   *   eye:     相机位置，长度 n
+   *   target:  注视点，长度 n
+   *   up:      上方向参考向量，长度 n
+   *   fov:     垂直视场角（弧度），默认 PI/3
+   *   near:    近平面距离，默认 0.1
+   *   aspect:  宽高比，默认 1
+   * }
+   * 返回 { x, y, depth, visible }：x,y 在视平面（y 向上为正），depth 为沿视线距离。
+   * 规则：depth < near（点在相机后/太近）→ visible=false，x/y 置 null，不返回 NaN。
+   * 适用于 n ≥ 2 的任意维：只取前三个独立方向（eye→target 方向、up 正交化方向、第三方向）。
+   */
+  function projectPerspective(v, options) {
+    var o = options || {};
+    var n = checkVector(v, 'projectPerspective.v');
+    var eye = o.eye || createVector(n, 0).map(function (_, i) { return i === n - 1 ? 1 : 0; }); // 默认站在最后一轴上看向原点
+    if (eye.length !== n) fail('projectPerspective: eye length ' + eye.length + ' vs ' + n, 'DIM_MISMATCH');
+    var target = o.target || createVector(n, 0);
+    if (target.length !== n) fail('projectPerspective: target length must equal ' + n, 'DIM_MISMATCH');
+    var forward = sub(target, eye);
+    var fLen = norm(forward);
+    if (fLen < EPS) fail('projectPerspective: eye and target coincide', 'BAD_CAMERA');
+    forward = forward.map(function (x) { return x / fLen; });
+
+    var up = o.up || (function () { var u = createVector(n, 0); u[Math.min(1, n - 1)] = 1; return u; })();
+    if (up.length !== n) fail('projectPerspective: up length must equal ' + n, 'DIM_MISMATCH');
+    /* 上方向：把 up 对 forward 正交化 */
+    var upPerp = sub(up, scale(forward, dot(up, forward)));
+    var uLen = norm(upPerp);
+    if (uLen < 1e-9) fail('projectPerspective: up is parallel to view direction', 'BAD_CAMERA');
+    var upUnit = upPerp.map(function (x) { return x / uLen; });
+    /* 右方向：3D 用 forward × up（右手系、屏幕 x 向右）；
+     * 其余维度取标准基中与 forward、upUnit 线性无关的第一个方向做 Gram-Schmidt。 */
+    var rightUnit;
+    if (n === 3) {
+      var c = [
+        forward[1] * upUnit[2] - forward[2] * upUnit[1],
+        forward[2] * upUnit[0] - forward[0] * upUnit[2],
+        forward[0] * upUnit[1] - forward[1] * upUnit[0]
+      ];
+      var cLen = norm(c);
+      if (cLen < 1e-9) fail('projectPerspective: forward parallel to up', 'BAD_CAMERA');
+      rightUnit = c.map(function (x) { return x / cLen; });
+    } else {
+      rightUnit = null;
+      for (var k = 0; k < n && !rightUnit; k++) {
+        var cand = createVector(n, 0); cand[k] = 1;
+        var w = sub(cand, scale(forward, dot(cand, forward)));
+        w = sub(w, scale(upUnit, dot(w, upUnit)));
+        var wLen = norm(w);
+        if (wLen > 1e-6) rightUnit = w.map(function (x) { return x / wLen; });
+      }
+      if (!rightUnit) fail('projectPerspective: cannot find a third camera axis', 'BAD_CAMERA');
+    }
+
+    var p = sub(v, eye);
+    var z = dot(p, forward);            // 沿视线的深度（正 = 在前方）
+    var xc = dot(p, rightUnit);         // 相机右方向坐标
+    var yc = dot(p, upUnit);            // 相机上方向坐标
+
+    var near = typeof o.near === 'number' ? o.near : 0.1;
+    if (z < near) return { x: null, y: null, depth: z, visible: false };
+
+    var fov = typeof o.fov === 'number' ? o.fov : Math.PI / 3;
+    if (!(fov > 0) || fov >= Math.PI) fail('projectPerspective: fov must be in (0, PI)', 'BAD_FOV');
+    var f = 1 / Math.tan(fov / 2);
+    var aspect = typeof o.aspect === 'number' && o.aspect > 0 ? o.aspect : 1;
+    return {
+      x: (f / aspect) * (xc / z),
+      y: f * (yc / z),
+      depth: z,
+      visible: true
+    };
+  }
+
+  /* ---------- 曲线采样与几何辅助 ---------- */
+
+  /* sampleCurve(curve, options)
+   * curve: { eval(t) -> number[] } 或直接是 function(t) -> number[]
+   * options: { tMin, tMax, samples, closed }，默认 tMin=0, tMax=2π, samples=241
+   * 返回 { ts: number[], points: number[][] }。任何 NaN/Infinity 点会被跳过但保留 ts 对齐（用 null 占位），
+   * 这样投影时可以逐点对齐而不丢索引。 */
+  function sampleCurve(curve, options) {
+    var o = options || {};
+    var fn = typeof curve === 'function' ? curve : (curve && curve.eval);
+    if (typeof fn !== 'function') fail('sampleCurve: curve must be a function or {eval(t)}', 'BAD_CURVE');
+    var tMin = typeof o.tMin === 'number' ? o.tMin : 0;
+    var tMax = typeof o.tMax === 'number' ? o.tMax : Math.PI * 2;
+    var samples = o.samples === undefined ? 241 : o.samples;
+    if (!(samples >= 2) || Math.floor(samples) !== samples) fail('sampleCurve: samples must be an integer ≥ 2', 'BAD_SAMPLES');
+    var ts = new Array(samples), points = new Array(samples);
+    for (var k = 0; k < samples; k++) {
+      var t = tMin + (tMax - tMin) * (k / (samples - 1));
+      ts[k] = t;
+      var p = fn(t);
+      if (!Array.isArray(p) || !p.length) { points[k] = null; continue; }
+      var ok = true;
+      for (var i = 0; i < p.length; i++) if (typeof p[i] !== 'number' || !isFinite(p[i])) { ok = false; break; }
+      points[k] = ok ? p.slice() : null;
+    }
+    return { ts: ts, points: points };
+  }
+
+  /* 给一组采样点，用给定投影函数得到同长度的结果（null 透传）。 */
+  function projectSamples(points, fn) {
+    return points.map(function (p) { return p ? fn(p) : null; });
+  }
+
+  /* 多边形（投影后闭合曲线）有向面积，用于检查投影退化等性质 */
+  function pathArea(points) {
+    var pts = points.filter(function (p) { return p && p.length >= 2 && isFinite(p[0]) && isFinite(p[1]); });
+    if (pts.length < 3) return 0;
+    var s = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length];
+      s += a[0] * b[1] - b[0] * a[1];
+    }
+    return s / 2;
+  }
+
+  return {
+    version: '0.1.0',
+    // 向量
+    createVector: createVector, dot: dot, norm: norm, normalize: normalize,
+    scale: scale, add: add, sub: sub, distance: distance,
+    // 矩阵
+    identity: identity, transpose: transpose, multiplyMatrix: multiplyMatrix, multiplyVector: multiplyVector,
+    // 旋转
+    createRotation: createRotation, rotatePlane: rotatePlane, rotatePlanes: rotatePlanes,
+    // 正交化
+    gramSchmidt: gramSchmidt, isOrthonormal: isOrthonormal,
+    // 投影
+    projectOrthographic: projectOrthographic, projectLinear: projectLinear, projectPerspective: projectPerspective,
+    // 曲线
+    sampleCurve: sampleCurve, projectSamples: projectSamples, pathArea: pathArea
+  };
+});
+
+</script>
+<script>
+/* expr.js */
+/* expr.js — 受限数学表达式解析器（零依赖，无 eval / new Function）
+ *
+ * 目的：让数学对象 JSON 里的坐标按 "cos(t)", "sin(2*t)", "exp(-t^2)" 这样的字符串安全求值。
+ * 做法：纯手写词法 + 递归下降，只接受：
+ *   数字、变量（t 以及参数表里出现的名字）、+ - * / ^ ( )、函数 sin cos tan asin acos atan
+ *   sinh cosh tanh exp log ln sqrt abs pow sign floor ceil round
+ * 常量：pi, e, tau
+ * 约定：^ 右结合（2^3^2 = 2^(3^2)），一元负号优先级高于 ^ 的左侧但不高于右侧指数（-t^2 = -(t^2)）。
+ * 安全：不执行任何动态代码；未知标识符直接报错。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Expr = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var FUNCS = {
+    sin: Math.sin, cos: Math.cos, tan: Math.tan,
+    asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+    exp: Math.exp, log: Math.log, ln: Math.log, sqrt: Math.sqrt,
+    abs: Math.abs, sign: Math.sign, floor: Math.floor, ceil: Math.ceil, round: Math.round,
+    pow: Math.pow, min: Math.min, max: Math.max
+  };
+  var CONSTS = { pi: Math.PI, e: Math.E, tau: Math.PI * 2 };
+
+  function ExprError(msg) {
+    var e = new Error(msg);
+    e.name = 'ExprError';
+    return e;
+  }
+
+  function tokenize(src) {
+    var out = [], i = 0, n = src.length;
+    while (i < n) {
+      var c = src[i];
+      if (c === ' ' || c === '\t' || c === '\n' || c === '\r') { i++; continue; }
+      if (c >= '0' && c <= '9' || (c === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
+        var j = i;
+        while (j < n && ((src[j] >= '0' && src[j] <= '9') || src[j] === '.')) j++;
+        if (src[j] === 'e' || src[j] === 'E') {
+          var k = j + 1;
+          if (src[k] === '+' || src[k] === '-') k++;
+          if (src[k] >= '0' && src[k] <= '9') {
+            while (k < n && src[k] >= '0' && src[k] <= '9') k++;
+            j = k;
+          }
+        }
+        out.push({ k: 'num', v: Number(src.slice(i, j)) });
+        i = j; continue;
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        var a = i;
+        while (a < n && /[A-Za-z0-9_]/.test(src[a])) a++;
+        out.push({ k: 'id', v: src.slice(i, a) });
+        i = a; continue;
+      }
+      if ('+-*/^(),'.indexOf(c) >= 0) { out.push({ k: 'op', v: c }); i++; continue; }
+      throw ExprError('unexpected character "' + c + '" at ' + i);
+    }
+    return out;
+  }
+
+  var PREC = { '+': 1, '-': 1, '*': 2, '/': 2 };
+
+  /* 递归下降解析为 AST
+   * 层级：expr（+ -）→ term（* /）→ unary（一元 ±，作用于 power）→ power（^ 右结合）→ primary
+   * 于是 -t^2 = -(t^2)，2^3^2 = 2^(3^2)，(-t)^2 需显式括号。 */
+  function parse(src) {
+    if (typeof src !== 'string' || !src.trim()) throw ExprError('expression must be a non-empty string');
+    var toks = tokenize(src), pos = 0;
+    function peek() { return toks[pos]; }
+    function take() { return toks[pos++]; }
+    function parseExpr(minPrec) {
+      var left = parseUnary();
+      while (true) {
+        var t = peek();
+        if (!t || t.k !== 'op') break;
+        var op = t.v;
+        var p = PREC[op];
+        if (p === undefined || p < minPrec) break;
+        take();
+        var right = parseExpr(p + 1); // + - 与 * / 均左结合
+        left = { k: 'bin', op: op, a: left, b: right };
+      }
+      return left;
+    }
+    function parseUnary() {
+      var t = peek();
+      if (t && t.k === 'op' && (t.v === '-' || t.v === '+')) {
+        take();
+        var operand = parseUnary();
+        return t.v === '-' ? { k: 'neg', a: operand } : operand;
+      }
+      return parsePower();
+    }
+    function parsePower() {
+      var base = parsePrimary();
+      var t = peek();
+      if (t && t.k === 'op' && t.v === '^') {
+        take();
+        var exp = parseUnary(); // 右结合，且指数可以是 -x
+        return { k: 'bin', op: '^', a: base, b: exp };
+      }
+      return base;
+    }
+    function parsePrimary() {
+      var t = take();
+      if (!t) throw ExprError('unexpected end of expression');
+      if (t.k === 'num') return { k: 'num', v: t.v };
+      if (t.k === 'id') {
+        var nxt = peek();
+        if (nxt && nxt.k === 'op' && nxt.v === '(') {
+          take();
+          var args = [];
+          if (!(peek() && peek().k === 'op' && peek().v === ')')) {
+            while (true) {
+              args.push(parseExpr(0));
+              if (peek() && peek().k === 'op' && peek().v === ',') { take(); continue; }
+              break;
+            }
+          }
+          var close = take();
+          if (!close || close.k !== 'op' || close.v !== ')') throw ExprError('missing ")" after ' + t.v + '(');
+          return { k: 'call', name: t.v, args: args };
+        }
+        return { k: 'var', name: t.v };
+      }
+      if (t.k === 'op' && t.v === '(') {
+        var e = parseExpr(0);
+        var close2 = take();
+        if (!close2 || close2.k !== 'op' || close2.v !== ')') throw ExprError('missing ")"');
+        return e;
+      }
+      throw ExprError('unexpected token ' + t.v);
+    }
+    var ast = parseExpr(0);
+    if (pos !== toks.length) throw ExprError('unexpected token ' + toks[pos].v);
+    return ast;
+  }
+
+  function evalNode(node, env) {
+    switch (node.k) {
+      case 'num': return node.v;
+      case 'var':
+        if (Object.prototype.hasOwnProperty.call(env, node.name)) return env[node.name];
+        if (Object.prototype.hasOwnProperty.call(CONSTS, node.name)) return CONSTS[node.name];
+        throw ExprError('unknown variable "' + node.name + '"');
+      case 'neg': return -evalNode(node.a, env);
+      case 'bin': {
+        var a = evalNode(node.a, env), b = evalNode(node.b, env);
+        switch (node.op) {
+          case '+': return a + b;
+          case '-': return a - b;
+          case '*': return a * b;
+          case '/': return a / b;
+          case '^': return Math.pow(a, b);
+        }
+        throw ExprError('unknown operator ' + node.op);
+      }
+      case 'call': {
+        var f = FUNCS[node.name];
+        if (!f) throw ExprError('unknown function "' + node.name + '"');
+        var args = node.args.map(function (x) { return evalNode(x, env); });
+        return f.apply(null, args);
+      }
+    }
+    throw ExprError('bad AST node');
+  }
+
+  /* compile(src) → function(env) 返回数值。编译时即校验语法与未知标识符（通过首次调用前的静态检查）。 */
+  function compile(src, knownVars) {
+    var ast = parse(src);
+    if (knownVars) checkVars(ast, knownVars);
+    return function (env) { return evalNode(ast, env || {}); };
+  }
+
+  function checkVars(node, allowed) {
+    if (node.k === 'var') {
+      if (!Object.prototype.hasOwnProperty.call(CONSTS, node.name) && allowed.indexOf(node.name) < 0) {
+        throw ExprError('unknown variable "' + node.name + '"');
+      }
+    } else if (node.k === 'neg') checkVars(node.a, allowed);
+    else if (node.k === 'bin') { checkVars(node.a, allowed); checkVars(node.b, allowed); }
+    else if (node.k === 'call') {
+      if (!FUNCS[node.name]) throw ExprError('unknown function "' + node.name + '"');
+      node.args.forEach(function (a) { checkVars(a, allowed); });
+    }
+  }
+
+  /* 编译一个参数化曲线的坐标数组：coords = ["cos(t)", "sin(t)", ...]，vars 允许的变量名 */
+  function compileCurve(coords, vars) {
+    if (!Array.isArray(coords) || !coords.length) throw ExprError('coordinates must be a non-empty array');
+    var fns = coords.map(function (c) {
+      if (typeof c !== 'string') throw ExprError('coordinate must be a string expression');
+      return compile(c, vars || ['t']);
+    });
+    return function (env) {
+      var out = new Array(fns.length);
+      for (var i = 0; i < fns.length; i++) out[i] = fns[i](env);
+      return out;
+    };
+  }
+
+  return { parse: parse, compile: compile, compileCurve: compileCurve, FUNCS: FUNCS, CONSTS: CONSTS, ExprError: ExprError };
+});
+
+</script>
+<script>
+/* expr-curve.js */
+/* expr-curve.js — "任意曲线"的可执行表达式（无 DOM，Node / 浏览器通用）
+ *
+ * 目的：把用户在曲线实验室里能写的式子（参数方程）直接当扫掠的截面或路径。
+ * 语法：与 core/expr.js 完全一致（字母变量、pi e tau、+ - * / ^、sin cos tan exp log sqrt abs ...），
+ *       变量名由调用方给定（默认 u 或 v，也可写成 t）。
+ * 不新造解析器：直接用 core/expr.js 的 parse / compile。
+ *
+ * "任意"的边界（必须写明，不说大话）：
+ *   - 只能写这些函数（没有 Gamma、Bessel、Lambert W、分段 if、复数）；
+ *   - 不保证光滑/不自交，这是使用者的责任，不是引擎的保证。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./expr.js'));
+  else root.ExprCurve = factory(root.Expr);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Expr) {
+  'use strict';
+
+  function fail(msg, code) { var e = new Error(msg); e.code = code || 'EXPR_CURVE_ERROR'; throw e; }
+
+  /* 截面：两坐标，变量 u（归一到 [0,1)，表达式里 u∈[0,1] 或请自行用 2*pi*u） */
+  function section(coords, varName) {
+    if (!Array.isArray(coords) || coords.length !== 2) fail('section: need [x(u), y(u)]', 'BAD_COORDS');
+    var v = varName || 'u';
+    var f = Expr.compileCurve(coords, [v, 't']);
+    return function (u) {
+      var env = {}; env[v] = u; env.t = u;
+      var p = f(env);
+      if (!isFinite(p[0]) || !isFinite(p[1])) fail('section expression produced non-finite value at u=' + u, 'NON_FINITE');
+      return [p[0], p[1]];
+    };
+  }
+
+  /* 路径：三坐标，变量 v（v∈[0,1]） */
+  function path(coords, varName) {
+    if (!Array.isArray(coords) || coords.length !== 3) fail('path: need [x(v), y(v), z(v)]', 'BAD_COORDS');
+    var v = varName || 'v';
+    var f = Expr.compileCurve(coords, [v, 't']);
+    return function (s) {
+      var env = {}; env[v] = s; env.t = s;
+      var p = f(env);
+      if (!isFinite(p[0]) || !isFinite(p[1]) || !isFinite(p[2])) fail('path expression produced non-finite value at v=' + s, 'NON_FINITE');
+      return [p[0], p[1], p[2]];
+    };
+  }
+
+  /* 标量变化律：如扭转 θ(v) 或缩放 s(v) */
+  function scalar(src, varName) {
+    var v = varName || 'v';
+    var f = Expr.compile(src, [v, 't']);
+    return function (s) { var env = {}; env[v] = s; env.t = s; return f(env); };
+  }
+
+  return { version: '0.1.0', section: section, path: path, scalar: scalar };
+});
+
+</script>
+<script>
+/* sweep-engine.js */
+/* sweep-engine.js — ABC-04 形态生成器内核（无 DOM，Node / 浏览器通用）
+ *
+ * 构造（你提的“三个函数”）：
+ *   截面 C(u) = (c1(u), c2(u))      —— 2D 曲线，来自曲线实验室
+ *   路径 γ(v) ∈ R³                  —— 空间曲线
+ *   扭转 θ(v) 与缩放 s(v)           —— 沿路径的变化律
+ *   标架 E1(v), E2(v)               —— 路径法平面内的旋转最小标架（double reflection，不是 Frenet）
+ *
+ *   S(u,v) = γ(v) + s(v)·[ cos θ(v)·(c1(u)E1(v) + c2(u)E2(v))
+ *                        + sin θ(v)·(−c2(u)E1(v) + c1(u)E2(v)) ]
+ *
+ * 约定：v ∈ [0,1] 沿路径；u ∈ [0,1) 绕截面一周（闭合）；弧度；O(1e-12) 精度。
+ * 所有函数对非法输入抛带 code 的 Error。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SweepEngine = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  function fail(msg, code) {
+    var e = new Error(msg);
+    e.code = code || 'SWEEP_ERROR';
+    throw e;
+  }
+
+  function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function mul(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function norm(a) { return Math.hypot(a[0], a[1], a[2]); }
+  function unit(a) { var n = norm(a); if (!(n > 1e-14)) fail('zero vector', 'ZERO_VECTOR'); return [a[0] / n, a[1] / n, a[2] / n]; }
+
+  /* ---------- 路径 ---------- */
+  var PATHS = {
+    line:   { zh: '直线（→ 拉伸）', fn: function (v) { return [0, 0, v]; } },
+    arc:    { zh: '圆弧（→ 旋转体）', fn: function (v) { var t = v * Math.PI; return [Math.cos(t) - 1, 0, Math.sin(t)]; } },
+    helix:  { zh: '螺旋线（→ 扭管）', fn: function (v) { var t = v * 2 * Math.PI; return [Math.cos(t), Math.sin(t), 0.5 * t / Math.PI]; } },
+    sbow:   { zh: 'S 形曲线', fn: function (v) { var t = v * 2 * Math.PI; return [t / (2 * Math.PI), 0.35 * Math.sin(t), 0.18 * Math.sin(2 * t)]; } },
+    knot:   { zh: '三叶结路径', fn: function (v) { var t = v * 2 * Math.PI; var r = 2 + Math.cos(3 * t); return [r * Math.cos(2 * t) / 3, r * Math.sin(2 * t) / 3, Math.sin(3 * t) / 3]; } }
+  };
+
+  /* ---------- 截面（闭合 2D 曲线，u ∈ [0,1) 一圈） ---------- */
+  var SECTIONS = {
+    circle:  { zh: '圆', fn: function (u) { var t = u * 2 * Math.PI; return [Math.cos(t), Math.sin(t)]; } },
+    ellipse: { zh: '椭圆', fn: function (u) { var t = u * 2 * Math.PI; return [1.4 * Math.cos(t), 0.7 * Math.sin(t)]; } },
+    square:  { zh: '正方形', fn: function (u) {
+      /* 逐边匀速：u∈[0,1) 走四边 */
+      var k = Math.floor(u * 4) % 4, f = u * 4 - Math.floor(u * 4);
+      if (k === 0) return [-1 + 2 * f, 1];
+      if (k === 1) return [1, 1 - 2 * f];
+      if (k === 2) return [1 - 2 * f, -1];
+      return [-1, -1 + 2 * f];
+    } },
+    star:    { zh: '四角星', fn: function (u) {
+      var t = u * 2 * Math.PI, r = 0.62 + 0.38 * Math.cos(4 * t);
+      return [r * Math.cos(t), r * Math.sin(t)];
+    } },
+    teardrop:{ zh: '泪滴形', fn: function (u) {
+      var t = u * 2 * Math.PI, r = 1 + 0.45 * Math.cos(t);
+      return [r * Math.cos(t), 0.8 * r * Math.sin(t)];
+    } }
+  };
+
+  /* 路径的数值导数与曲率（中心差分） */
+  function deriv(path, v, h) {
+    var e = h || 1e-5;
+    var a = path(Math.max(0, v - e)), b = path(Math.min(1, v + e));
+    var d = Math.max(1e-12, Math.min(1, v + e) - Math.max(0, v - e));
+    return [(b[0] - a[0]) / d, (b[1] - a[1]) / d, (b[2] - a[2]) / d];
+  }
+  function curvatureOf(path, v) {
+    var e = 1e-4, h = Math.min(e, 1e-3);
+    var d1 = deriv(path, Math.min(1, v + h), h), d0 = deriv(path, Math.max(0, v - h), h);
+    var span = Math.max(1e-9, Math.min(1, v + h) - Math.max(0, v - h));
+    var d2 = [(d1[0] - d0[0]) / span, (d1[1] - d0[1]) / span, (d1[2] - d0[2]) / span];
+    var sp = norm(deriv(path, v));
+    var c = norm(cross(deriv(path, v), d2));
+    return sp > 1e-12 ? c / (sp * sp * sp) : 0;
+  }
+
+  /* ---------- 旋转最小标架（double reflection，Wang et al. 2008） ---------- */
+  /* 返回 [{v, p:γ(v), t, e1, e2}]；e1,e2 是法平面内正交单位向量。不是 Frenet：
+   * 不会在拐点处突然翻转，扭转只来自路径本身。 */
+  function frames(path, n) {
+    if (!(n >= 2)) fail('frames: n must be ≥ 2', 'BAD_SAMPLES');
+    var out = [], i;
+    var v0 = 0, p0 = path(v0), t0 = unit(deriv(path, v0, 1e-4));
+    var ref = Math.abs(t0[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    var e1 = unit(sub(ref, mul(t0, dot(ref, t0))));
+    var e2 = unit(cross(t0, e1));
+    out.push({ v: v0, p: p0, t: t0, e1: e1, e2: e2 });
+    for (i = 1; i < n; i++) {
+      var v = i / (n - 1), p = path(v), t = unit(deriv(path, v, 1e-4));
+      var prev = out[i - 1];
+      /* double reflection：用上一帧的 e1 反射两次得到新 e1 */
+      var v1 = sub(p, prev.p), c1 = dot(v1, v1);
+      if (c1 < 1e-18) { out.push({ v: v, p: p, t: t, e1: prev.e1, e2: prev.e2 }); continue; }
+      var rL = sub(prev.e1, mul(v1, 2 * dot(v1, prev.e1) / c1));
+      var tL = sub(prev.t, mul(v1, 2 * dot(v1, prev.t) / c1));
+      var v2 = sub(t, tL), c2 = dot(v2, v2);
+      var e1n = c2 > 1e-18 ? sub(rL, mul(v2, 2 * dot(v2, rL) / c2)) : rL;
+      /* 去掉沿切向的分量并归一 */
+      e1n = sub(e1n, mul(t, dot(t, e1n)));
+      var ln = norm(e1n);
+      if (ln < 1e-12) { e1n = prev.e1; } else e1n = mul(e1n, 1 / ln);
+      var e2n = unit(cross(t, e1n));
+      out.push({ v: v, p: p, t: t, e1: e1n, e2: e2n });
+    }
+    return out;
+  }
+
+  /* ---------- 变化律 ---------- */
+  function twistAt(twist, v) {
+    if (twist === undefined || twist === null) return 0;
+    if (typeof twist === 'number') return twist * v;          /* 总扭转角 × v */
+    return twist(v);
+  }
+  function scaleAt(scale, v) {
+    if (scale === undefined || scale === null) return 1;
+    if (typeof scale === 'number') return scale;
+    if (typeof scale === 'function') return scale(v);
+    return 1;
+  }
+
+  /* ---------- 曲面采样 ---------- */
+  /* cfg: { path, section, twist, scale, nv, nu }
+   * 返回 { nu, nv, grid: [v][u] = [x,y,z], frames, pathPts }
+   * grid[j][i] = S(u_i, v_j) */
+  function sample(cfg) {
+    var c = cfg || {};
+    var pathFn = typeof c.path === 'function' ? c.path : (PATHS[c.path] && PATHS[c.path].fn);
+    var secFn = typeof c.section === 'function' ? c.section : (SECTIONS[c.section] && SECTIONS[c.section].fn);
+    if (!pathFn) fail('sample: unknown path', 'BAD_PATH');
+    if (!secFn) fail('sample: unknown section', 'BAD_SECTION');
+    var nv = c.nv || 48, nu = c.nu || 48;
+    if (!(nv >= 2) || !(nu >= 4)) fail('sample: bad sample counts', 'BAD_SAMPLES');
+    var fr = frames(pathFn, nv);
+    var grid = [];
+    for (var j = 0; j < nv; j++) {
+      var f = fr[j], v = f.v, th = twistAt(c.twist, v), s = scaleAt(c.scale, v);
+      var cs = Math.cos(th), sn = Math.sin(th), row = [];
+      for (var i = 0; i < nu; i++) {
+        var u = i / nu, C = secFn(u);
+        /* 平面内先转 θ，再抬到法平面 */
+        var a1 = cs * C[0] - sn * C[1];
+        var a2 = sn * C[0] + cs * C[1];
+        var p = add(f.p, add(mul(f.e1, s * a1), mul(f.e2, s * a2)));
+        row.push(p);
+      }
+      grid.push(row);
+    }
+    return { nu: nu, nv: nv, grid: grid, frames: fr, pathPts: fr.map(function (f) { return f.p; }), pathFn: pathFn, secFn: secFn };
+  }
+
+  /* ---------- 不变量 / 性质 ---------- */
+  /* 1) 截面保形：|S(u,v) − γ(v)| = s(v)·|C(u)|（扭转只旋转，不改距离） */
+  function shapeInvariant(cfg, sm) {
+    var s = sm || sample(cfg), nv = s.nv, nu = s.nu, maxErr = 0;
+    for (var j = 0; j < nv; j++) {
+      var f = s.frames[j], sc = scaleAt(cfg.scale, f.v);
+      for (var i = 0; i < nu; i++) {
+        var C = s.secFn(i / nu);
+        var want = Math.abs(sc) * Math.hypot(C[0], C[1]);
+        var got = norm(sub(s.grid[j][i], f.p));
+        maxErr = Math.max(maxErr, Math.abs(want - got));
+      }
+    }
+    return maxErr;
+  }
+
+  /* 2) 最小主曲率半径 ρ(v)=1/κ(v) 与缩放 s(v) 的比较：s·κ > 1 → 管道内壁折叠（自交） */
+  function foldCheck(cfg, sm) {
+    var s = sm || sample(cfg);
+    var pathFn = s.pathFn, nv = s.nv, worst = { v: 0, value: 0, kappa: 0, s: 0, folded: false };
+    for (var j = 0; j < nv; j++) {
+      var v = s.frames[j].v, k = curvatureOf(pathFn, v), sc = Math.abs(scaleAt(cfg.scale, v));
+      var val = sc * k;
+      if (val > worst.value) worst = { v: v, value: val, kappa: k, s: sc, folded: val > 1 };
+    }
+    return worst;
+  }
+
+  /* 3) 数值自交检查（粗筛）：两个不同参数点距离小于 eps 记为候选重合，排除相邻网格点 */
+  function selfIntersections(cfg, sm, opts) {
+    var o = opts || {}, eps = o.eps || 0.06;
+    var s = sm || sample(cfg), hits = [];
+    var nu = s.nv, nv = s.nu; /* 命名保持清晰：grid[j][i] */
+    var flat = [];
+    for (var j = 0; j < s.nv; j++) for (var i = 0; i < s.nu; i++) flat.push({ j: j, i: i, p: s.grid[j][i] });
+    for (var a = 0; a < flat.length; a++) {
+      for (var b = a + 1; b < flat.length; b++) {
+        var di = Math.min(Math.abs(flat[a].i - flat[b].i), s.nu - Math.abs(flat[a].i - flat[b].i));
+        var dj = Math.abs(flat[a].j - flat[b].j);
+        if (di <= 1 && dj <= 1) continue;   /* 相邻格子不算 */
+        if (dj <= 1) continue;               /* 同一截面的邻点不算 */
+        if (norm(sub(flat[a].p, flat[b].p)) < eps) { hits.push({ a: a, b: b }); if (hits.length >= 40) return { count: hits.length, hits: hits, truncated: true }; }
+      }
+    }
+    return { count: hits.length, hits: hits, truncated: false };
+  }
+
+  /* 4) 弧长：路径长、截面周长、曲面面积（数值） */
+  function arcLength(pts) {
+    var L = 0;
+    for (var i = 1; i < pts.length; i++) L += norm(sub(pts[i], pts[i - 1]));
+    return L;
+  }
+  function perimeter(secFn, n) {
+    var N = n || 96, L = 0, prev = null, first = null;
+    for (var i = 0; i <= N; i++) {
+      var C = secFn(i / N); var p = [C[0], C[1]];
+      if (prev) L += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+      if (!first) first = p;
+      prev = p;
+    }
+    return L;
+  }
+  /* 曲面面积（双向差分近似）：∂S/∂u × ∂S/∂v 的模之和 × (1/nu)(1/nv) */
+  function surfaceArea(sm) {
+    var nu = sm.nu, nv = sm.nv, A = 0;
+    for (var j = 0; j < nv - 1; j++) {
+      for (var i = 0; i < nu; i++) {
+        var i2 = (i + 1) % nu;
+        var a = sm.grid[j][i], b = sm.grid[j][i2], c = sm.grid[j + 1][i], d = sm.grid[j + 1][i2];
+        /* 四边形拆两个三角形 */
+        A += 0.5 * norm(cross(sub(b, a), sub(c, a)));
+        A += 0.5 * norm(cross(sub(c, b), sub(d, b)));
+      }
+    }
+    return A;
+  }
+
+  /* ---------- 标准预设 ---------- */
+  var PRESETS = [
+    { id: 'cylinder', zh: '圆柱（直线 + 圆）', cfg: { path: 'line', section: 'circle', twist: 0, scale: 1 } },
+    { id: 'torus', zh: '圆环（圆弧 + 圆）', cfg: { path: 'arc', section: 'circle', twist: 0, scale: 1 } },
+    { id: 'twisted-col', zh: '扭转方柱（直线 + 方 + 扭转）', cfg: { path: 'line', section: 'square', twist: 1.2, scale: 1 } },
+    { id: 'taper', zh: '收缩管（直线 + 圆 + 缩放）', cfg: { path: 'line', section: 'circle', twist: 0, scale: function (v) { return 1 - 0.55 * v; } } },
+    { id: 'helix-tube', zh: '螺旋管', cfg: { path: 'helix', section: 'circle', twist: 0, scale: 0.35 } },
+    { id: 'folded', zh: '折叠管（缩放过大）', cfg: { path: 'arc', section: 'circle', twist: 0, scale: 1.6 } },
+    { id: 'star-sweep', zh: '星形弯曲（S 路径 + 星 + 扭转）', cfg: { path: 'sbow', section: 'star', twist: 0.8, scale: 0.45 } }
+  ];
+
+  function preset(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
+    fail('unknown preset: ' + String(id), 'BAD_PRESET');
+  }
+
+  return {
+    version: '0.1.0',
+    PATHS: PATHS,
+    SECTIONS: SECTIONS,
+    PRESETS: PRESETS,
+    preset: preset,
+    frames: frames,
+    curvatureOf: curvatureOf,
+    sample: sample,
+    shapeInvariant: shapeInvariant,
+    foldCheck: foldCheck,
+    selfIntersections: selfIntersections,
+    arcLength: arcLength,
+    perimeter: perimeter,
+    surfaceArea: surfaceArea
+  };
+});
+
+</script>
+<script>
+/* mathfmt.js */
+/* mathfmt.js — 把「课本/论文/手写风格」的 LaTeX 子集排成原生 MathML（无 DOM 依赖也可生成字符串）
+ *
+ * 为什么用 MathML：Chrome/Edge/Firefox/Safari 都原生支持，零依赖、离线可用（不引 MathJax/KaTeX）。
+ * 字体走 "Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif，与论文/教科书手写体一致。
+ *
+ * 支持的 LaTeX 子集（够 ABC 用）：
+ *   \frac{}{} \sqrt{} \sqrt[n]{}   ^ _  上下标（含 \sum_{}^{}）
+ *   \text{} \mathrm{} \mathcal{} \mathbb{}（R→ℝ, N, Z, Q, C）\vec{} \bar{} \hat{} \| \|
+ *   \left( \right) \left[ \right] \left\{ \right\} \left| \right| \cdot \times \pm \mp \le \ge \ne \approx \in \notin \to \mapsto \Rightarrow \iff
+ *   \sum \prod \int \lim \infty \partial \nabla \perp \oplus \cong \simeq \equiv \subset \forall \exists \emptyset
+ *   \cos \sin \tan \det \dim \ker \rank \span \max \min \exp \log \ln \mathrm{d}
+ *   希腊字母 \alpha … \omega，\Gamma \Delta \Lambda \Pi \Sigma \Phi \Psi \Omega
+ *   矩阵 \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+ *   换行 \\（在普通公式里不换行；矩阵内是行分隔），& 是列分隔
+ *
+ * 约定：未知命令按 \mathrm{原文} 输出（不抛错，绝不静默吞字符）；$ 不识别（调用方传裸 LaTeX）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathFmt = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var SYMBOLS = {
+    cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓', le: '≤', ge: '≥', ne: '≠', neq: '≠', approx: '≈',
+    in: '∈', notin: '∉', to: '→', rightarrow: '→', leftarrow: '←', leftrightarrow: '↔', mapsto: '↦', Rightarrow: '⇒', Leftrightarrow: '⇔', iff: '⇔',
+    perp: '⊥', oplus: '⊕', cong: '≅', simeq: '≃', equiv: '≡', subset: '⊂', subseteq: '⊆', supset: '⊃',
+    forall: '∀', exists: '∃', emptyset: '∅', varnothing: '∅', infty: '∞', partial: '∂', nabla: '∇',
+    langle: '⟨', rangle: '⟩', lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', ldots: '…', cdots: '⋯', dots: '…', quad: '\u2003', qquad: '\u2003\u2003',
+    ',': '\u2009', ';': '\u2005', ':': '\u2005', '!': '', ' ': ' ',
+    colon: ':', circ: '∘', degree: '°', prime: '′', mid: '|', parallel: '∥', angle: '∠', triangle: '△', square: '□',
+    alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+    theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
+    rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
+  };
+  var OPERATORS = { sum: '∑', prod: '∏', int: '∫', bigcup: '⋃', bigcap: '⋂' };
+  var FUNCS = { cos: 1, sin: 1, tan: 1, cot: 1, sec: 1, csc: 1, arccos: 1, arcsin: 1, arctan: 1, det: 1, dim: 1, ker: 1, rank: 1, span: 1, max: 1, min: 1, exp: 1, log: 1, ln: 1, lim: 1, Pr: 1, sgn: 1, arg: 1 };
+  var BB = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', P: 'ℙ', H: 'ℍ' };
+  var CAL = { S: '𝒮', L: 'ℒ', P: '𝒫', F: 'ℱ', R: 'ℛ', D: '𝒟', E: 'ℰ', B: 'ℬ', M: 'ℳ', N: '𝒩', O: '𝒪', G: '𝒢' };
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* 词法：把 LaTeX 片段切成 token 流 */
+  function lex(src) {
+    var s = String(src === undefined || src === null ? '' : src), i = 0, out = [];
+    while (i < s.length) {
+      var ch = s[i];
+      if (ch === '\\') {
+        var m = /^\\([A-Za-z]+|\\)/.exec(s.slice(i));
+        if (m) { out.push({ t: 'cmd', v: m[1] }); i += m[0].length; continue; }
+        // 单字符控制符，如 \, \; \{ \} \| \%
+        var c2 = s[i + 1];
+        if (c2 === undefined) { i++; continue; }
+        out.push({ t: 'sym', v: c2 });
+        i += 2;
+        continue;
+      }
+      if (ch === '{') { out.push({ t: 'open' }); i++; continue; }
+      if (ch === '}') { out.push({ t: 'close' }); i++; continue; }
+      if (ch === '^') { out.push({ t: 'sup' }); i++; continue; }
+      if (ch === '_') { out.push({ t: 'sub' }); i++; continue; }
+      if (ch === '&') { out.push({ t: 'amp' }); i++; continue; }
+      if (ch === '$') { i++; continue; } // 宽容：$ 不识别
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9]/.test(ch)) {
+        var m2 = /^[0-9]+(?:\.[0-9]+)?/.exec(s.slice(i));
+        out.push({ t: 'num', v: m2[0] }); i += m2[0].length; continue;
+      }
+      if (/[A-Za-z]/.test(ch)) { out.push({ t: 'letter', v: ch }); i++; continue; }
+      out.push({ t: 'char', v: ch }); i++;
+    }
+    return out;
+  }
+
+  /* 解析器：token 数组 → 精简 AST。
+   * 节点：{t:'mi'|'mn'|'mo'|'mtext'|'mfrac'|'msqrt'|'mroot'|'msub'|'msup'|'msubsup'|'munderover'|'mrow'|'mfenced'|'mtable'|'mspace'|'mstyle'} */
+  function Parser(tokens) { this.tk = tokens; this.i = 0; this.n = tokens.length; }
+  Parser.prototype.peek = function () { return this.tk[this.i]; };
+  Parser.prototype.next = function () { return this.tk[this.i++]; };
+
+  Parser.prototype.skipAmp = function () { while (this.peek() && this.peek().t === 'amp') this.i++; };
+
+  /* 解析一组原子，直到遇到停止 token（'close' 或指定 cmd） */
+  Parser.prototype.parseList = function (stop) {
+    var items = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'close') break;
+      if (stop && t.t === 'cmd' && t.v === stop) break;
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') { items.push({ t: 'mspace' }); this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) items.push(a);
+    }
+    return items;
+  };
+
+  Parser.prototype.parseGroup = function () {
+    // 若下一个是 { ... } 取整组；否则取单个原子
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    return this.parseAtom() || { t: 'mrow', items: [] };
+  };
+
+  Parser.prototype.parseScripts = function (base) {
+    var sub = null, sup = null;
+    for (;;) {
+      var t = this.peek();
+      if (!t) break;
+      if (t.t === 'sub' && sub === null) { this.i++; sub = this.parseGroup(); continue; }
+      if (t.t === 'sup' && sup === null) { this.i++; sup = this.parseGroup(); continue; }
+      break;
+    }
+    // 同时带上下标的 ∑ 用 munderover，其余用 msubsup
+    var isOp = base && base.t === 'mo' && (base.v === '∑' || base.v === '∏' || base.v === '∫' || base.t === 'mop');
+    if (sub && sup) return { t: isOp ? 'munderover' : 'msubsup', base: base, sub: sub, sup: sup, op: isOp };
+    if (sub) return { t: isOp ? 'munder' : 'msub', base: base, sub: sub, op: isOp };
+    if (sup) return { t: isOp ? 'mover' : 'msup', base: base, sup: sup, op: isOp };
+    return base;
+  };
+
+  Parser.prototype.parseScripted = function () {
+    var a = this.parseAtom();
+    if (!a) return null;
+    // 后面可能跟 ^ _ （支持 x^2_1 的书写）
+    if (this.peek() && (this.peek().t === 'sup' || this.peek().t === 'sub')) {
+      // 若 base 是一个组（来自 {\cdot} 等），保持
+      return this.parseScripts(a);
+    }
+    return a;
+  };
+
+  Parser.prototype.parseAtom = function () {
+    var t = this.next();
+    if (!t) return null;
+    if (t.t === 'open') {
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    if (t.t === 'num') return { t: 'mn', v: t.v };
+    if (t.t === 'letter') return { t: 'mi', v: t.v };
+    if (t.t === 'char') {
+      // 一元负号/正号保持二元运算的正体
+      return { t: 'mo', v: t.v };
+    }
+    if (t.t === 'sym') {
+      if (t.v === '\\') return { t: 'mspace' };
+      if (t.v === '{' || t.v === '}' || t.v === '|') return { t: 'mo', v: t.v === '|' ? '‖' : t.v };
+      if (t.v === '%') return { t: 'mo', v: '%' };
+      if (t.v === ',') return { t: 'mspace' };
+      if (t.v === ' ') return { t: 'mspace' };
+      return { t: 'mi', v: t.v };
+    }
+    if (t.t === 'cmd') return this.parseCommand(t.v);
+    return null;
+  };
+
+  Parser.prototype.parseCommand = function (name) {
+    var SYM = SYMBOLS, OPS = OPERATORS;
+    if (name === 'xrightarrow' || name === 'xleftarrow') {
+      var lbl = this.parseGroup();
+      var arrow = name === 'xrightarrow' ? '\u2192' : '\u2190';
+      return { t: 'mover', base: { t: 'mo', v: arrow, stretchy: true }, sup: lbl };
+    }
+    if (name === 'frac' || name === 'dfrac' || name === 'tfrac' || name === 'cfrac') {
+      var a = this.parseGroup(), b = this.parseGroup();
+      var fr = { t: 'mfrac', num: a, den: b };
+      if (name === 'dfrac' || name === 'cfrac') fr.display = true;
+      return fr;
+    }
+    if (name === 'sqrt') {
+      var root = null;
+      if (this.peek() && this.peek().t === 'char' && this.peek().v === '[') {
+        // \sqrt[n]{x}
+        this.i++;
+        var rt = [];
+        while (this.peek() && !(this.peek().t === 'char' && this.peek().v === ']')) rt.push(this.next());
+        if (this.peek()) this.i++;
+        root = new Parser(rt).parseList(null);
+        if (!root.length) root = null; else if (root.length === 1) root = root[0];
+        // 简化：此时 root 一直是节点；若数组则包 mrow
+        if (root && root.length) root = { t: 'mrow', items: root };
+      }
+      var body = this.parseGroup();
+      return root ? { t: 'mroot', base: body, root: root } : { t: 'msqrt', item: body };
+    }
+    if (name === 'text' || name === 'textrm' || name === 'mbox') {
+      // 读原始文本（直到配对的 }）
+      return this.parseTextGroup(name === 'text');
+    }
+    if (name === 'mathrm') { return { t: 'mstyle', style: 'mathrm', item: this.parseGroup() }; }
+    if (name === 'mathcal') { return { t: 'mstyle', style: 'mathcal', item: this.parseGroup() }; }
+    if (name === 'mathbb') { return { t: 'mstyle', style: 'mathbb', item: this.parseGroup() }; }
+    if (name === 'mathbf' || name === 'boldsymbol' || name === 'bm') { return { t: 'mstyle', style: 'mathbf', item: this.parseGroup() }; }
+    if (name === 'operatorname' || name === 'DeclareMathOperator') {
+      // \operatorname{im} → 正体函数名（MathML <mo> 带适当的 operator 间距）
+      var raw = this.parseTextGroup(false);
+      return { t: 'mi', v: (raw && raw.v ? raw.v : ''), fn: true };
+    }
+    if (name === 'vec' || name === 'bar' || name === 'hat' || name === 'tilde') {
+      var v = this.parseGroup();
+      return { t: 'mover', base: v, sup: { t: 'mo', v: name === 'vec' ? '→' : name === 'bar' ? '¯' : name === 'hat' ? '^' : '~' }, accent: true };
+    }
+    if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigl' || name === 'bigr') {
+      // \left( ... \right) ：这里只丢掉 left/right 修饰，括号本身作为 char 正常解析；
+      // 为了让括号可以伸缩，收集到 \right 为止
+      if (name === 'left') {
+        var openTok = this.next();
+        var inner = [];
+        while (this.i < this.n) {
+          var tk = this.peek();
+          if (tk.t === 'cmd' && tk.v === 'right') break;
+          if (tk.t === 'close') break;
+          inner.push(this.parseScripted());
+        }
+        var closeCh = '';
+        if (this.peek() && this.peek().t === 'cmd' && this.peek().v === 'right') { this.i++; var ctk = this.next(); closeCh = ctk ? ctk.v : ''; }
+        return { t: 'mfenced', open: openCh(openTok), close: openCh(ctk), items: inner.filter(Boolean) };
+      }
+      if (name === 'right') { this.next(); return { t: 'mo', v: '' }; }
+      this.next(); return null; // \big( 等：丢掉修饰，括号字符随后的 char 会被正常解析
+    }
+    if (name === 'begin') {
+      var env = this.parseRawName();
+      return this.parseMatrix(env);
+    }
+    if (name === 'end') { this.parseRawName(); return null; }
+    if (name === 'pmod') { var pp = this.parseGroup(); return { t: 'mrow', items: [{ t: 'mo', v: '(' }, { t: 'mo', v: 'mod' }, { t: 'mspace' }, pp, { t: 'mo', v: ')' }] }; }
+    if (name === 'mod') { return { t: 'mo', v: 'mod' }; }
+    if (OPS[name]) return { t: 'mo', v: OPS[name], op: true };
+    if (SYM[name] !== undefined) {
+      var v2 = SYM[name];
+      if (/^[A-Za-z]$/.test(v2)) return { t: 'mi', v: v2 };
+      if (FUNCS[name]) return { t: 'mi', v: v2, fn: true };
+      return { t: 'mo', v: v2 };
+    }
+    if (FUNCS[name]) return { t: 'mi', v: name, fn: true };
+    // 未知命令：按正体原文输出（不吞字符）
+    return { t: 'mi', v: name, roman: true };
+
+    function openCh(tok) {
+      if (!tok) return '';
+      if (tok.t === 'char') return tok.v;
+      if (tok.t === 'sym') return tok.v === '{' || tok.v === '}' ? tok.v : (tok.v === '|' ? '|' : tok.v);
+      return '';
+    }
+  };
+
+  Parser.prototype.parseRawName = function () {
+    // 读 {pmatrix} 里的名字
+    var name = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      while (this.peek() && this.peek().t !== 'close') { var t = this.next(); name += (t.v || ''); }
+      if (this.peek()) this.i++;
+    } else if (this.peek()) {
+      name = this.next().v || '';
+    }
+    return name;
+  };
+
+  Parser.prototype.parseTextGroup = function (keepSpace) {
+    // text 内容：从原始串重新读会更准；这里 token 流已经去过空白，所以只能拼回
+    var s = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var depth = 1;
+      while (this.i < this.n && depth > 0) {
+        var t = this.next();
+        if (t.t === 'open') { depth++; s += '{'; continue; }
+        if (t.t === 'close') { depth--; if (depth === 0) break; s += '}'; continue; }
+        if (t.t === 'cmd') { s += '\\' + t.v; continue; }
+        if (t.t === 'sym') { s += t.v; continue; }
+        if (t.t === 'letter' || t.t === 'num' || t.t === 'char') { s += t.v; continue; }
+        if (t.t === 'sup') { s += '^'; continue; }
+        if (t.t === 'sub') { s += '_'; continue; }
+      }
+    }
+    return { t: 'mtext', v: s.replace(/\\,/g, ' ').replace(/\\;/g, ' ') };
+  };
+
+  Parser.prototype.parseMatrix = function (env) {
+    var rows = [], row = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'cmd' && t.v === 'end') { this.i++; this.parseRawName(); break; }
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') {
+        this.i++; rows.push(row); row = []; continue;
+      }
+      if (t.t === 'close') { this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) row.push(a);
+    }
+    if (row.length) rows.push(row);
+    var del = { pmatrix: ['(', ')'], bmatrix: ['[', ']'], vmatrix: ['|', '|'], Bmatrix: ['{', '}'], matrix: ['', ''] }[env] || ['', ''];
+    return { t: 'mtable', rows: rows, open: del[0], close: del[1] };
+  };
+
+  function E(n) {
+    if (!n) return '';
+    switch (n.t) {
+      case 'mi':
+        if (n.fn) return '<mo>' + esc(n.v) + '</mo>';   // 函数名/算子名：正体 + 运算符间距（\cos x 不会粘成 cosx）
+        if (n.bold) return '<mi mathvariant="bold">' + esc(n.v) + '</mi>';
+        if (n.roman) return '<mi mathvariant="normal">' + esc(n.v) + '</mi>';
+        return '<mi>' + esc(n.v) + '</mi>';
+      case 'mn': return '<mn>' + esc(n.v) + '</mn>';
+      case 'mo': return n.stretchy ? '<mo stretchy="true">' + esc(n.v) + '</mo>' : '<mo>' + esc(n.v) + '</mo>';
+      case 'mtext': return '<mtext>' + esc(n.v) + '</mtext>';
+      case 'mspace': return '<mspace width="0.22em"/>';
+      case 'mrow': return '<mrow>' + n.items.map(E).join('') + '</mrow>';
+      case 'mfrac': return n.display ? '<mstyle displaystyle="true"><mfrac>' + E(n.num) + E(n.den) + '</mfrac></mstyle>' : '<mfrac>' + E(n.num) + E(n.den) + '</mfrac>';
+      case 'msqrt': return '<msqrt>' + E(n.item) + '</msqrt>';
+      case 'mroot': return '<mroot>' + E(n.base) + E(n.root) + '</mroot>';
+      case 'msub': return '<msub>' + E(n.base) + E(n.sub) + '</msub>';
+      case 'msup': return '<msup>' + E(n.base) + E(n.sup) + '</msup>';
+      case 'msubsup': return '<msubsup>' + E(n.base) + E(n.sub) + E(n.sup) + '</msubsup>';
+      case 'munder': return '<munder>' + E(n.base) + E(n.sub) + '</munder>';
+      case 'mover': return (n.accent ? '<mover accent="true">' : '<mover>') + E(n.base) + E(n.sup) + '</mover>';
+      case 'munderover': return '<munderover>' + E(n.base) + E(n.sub) + E(n.sup) + '</munderover>';
+      case 'mfenced':
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + n.items.map(E).join('') + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+      case 'mstyle':
+        var inner = n.item && n.item.t === 'mrow' ? n.item.items.map(function (x) { return style(x, n.style); }).join('') : style(n.item, n.style);
+        return '<mrow>' + inner + '</mrow>';
+      case 'mtable':
+        var rowsHtml = n.rows.map(function (r) {
+          return '<mtr>' + r.map(function (c) { return '<mtd>' + E(c) + '</mtd>'; }).join('') + '</mtr>';
+        }).join('');
+        var tbl = '<mtable>' + rowsHtml + '</mtable>';
+        if (!n.open && !n.close) return tbl;
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + tbl + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+    }
+    return '';
+  }
+
+  function style(n, st) {
+    if (!n) return '';
+    // 给一个子树里的字母加变体
+    function walk(x) {
+      if (!x) return x;
+      if (x.t === 'mi' && !x.fn && !x.roman) {
+        if (st === 'mathrm') return { t: 'mi', v: x.v, roman: true };
+        if (st === 'mathbf') return { t: 'mi', v: x.v, bold: true };
+        if (st === 'mathbb') return { t: 'mi', v: BB[x.v] || x.v, roman: true };
+        if (st === 'mathcal') return { t: 'mi', v: CAL[x.v] || x.v, roman: true };
+      }
+      if (x.items) return { t: x.t, items: x.items.map(walk), open: x.open, close: x.close };
+      if (x.num) return { t: x.t, num: walk(x.num), den: walk(x.den) };
+      if (x.base) return Object.assign({}, x, { base: walk(x.base), sub: walk(x.sub), sup: walk(x.sup) });
+      return x;
+    }
+    return E(walk(n));
+  }
+
+  function toMathML(latex, display) {
+    var p = new Parser(lex(latex));
+    var items = p.parseList(null);
+    var inner;
+    if (items.length === 1) inner = E(items[0]);
+    else inner = '<mrow>' + items.map(E).join('') + '</mrow>';
+    return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="' + (display ? 'block' : 'inline') + '">' + inner + '</math>';
+  }
+
+  return { version: '0.1.0', lex: lex, toMathML: toMathML, SYMBOLS: SYMBOLS };
+});
+
+</script>
+<script>
+/* sweep.js */
+/* sweep.js — ABC-04 形态生成器界面（扫掠）
+ * 依赖：DimEngine、Expr、ExprCurve、SweepEngine、MathFmt。
+ * 无第三方库；Canvas 2D；所有绘制函数在调用前定义。
+ */
+(function () {
+  'use strict';
+  var DE = window.DimEngine;
+  var EC = window.ExprCurve;
+  var SW = window.SweepEngine;
+  var MF = window.MathFmt;
+  var DEG = Math.PI / 180;
+
+  function el(id) { return document.getElementById(id); }
+  function on(e, ev, fn) { if (e) e.addEventListener(ev, fn); }
+  function cssVar(name, fb) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return v || fb;
+  }
+  var COL = {};
+  function readColors() {
+    COL.bg = cssVar('--abc-bg', '#faf9f6'); COL.ink = cssVar('--abc-ink', '#1c1b19');
+    COL.mute = cssVar('--abc-mute', '#6a6155'); COL.line = cssVar('--abc-line', '#e4e0d6');
+    COL.acc = cssVar('--abc-acc', '#b3541e'); COL.blue = cssVar('--abc-blue', '#2b4f81');
+    COL.soft = cssVar('--abc-soft', '#f1ede4');
+  }
+  function setupCanvas(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var W = cv.clientWidth || 480, H = cv.clientHeight || 320;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    return { g: g, W: W, H: H };
+  }
+  function label(g, text, x, y, color, align, size) {
+    g.save(); g.fillStyle = color || COL.mute;
+    g.font = (size || 12) + 'px "Segoe UI", system-ui, sans-serif';
+    g.textAlign = align || 'left'; g.textBaseline = 'middle'; g.fillText(text, x, y); g.restore();
+  }
+  function fmt(x, n) {
+    if (typeof x !== 'number' || !isFinite(x)) return '—';
+    if (Math.abs(x) < 1e-12) return '0';
+    return x.toFixed(n === undefined ? 4 : n).replace(/\.?0+$/, '');
+  }
+  function eqML(tex, display) { return MF.toMathML(tex, display !== false); }
+
+  /* ================= 状态 ================= */
+  var S = {
+    sel: 'cylinder',
+    path: 'line', section: 'circle',
+    twist: 0, scale: 1,
+    custom: { path: null, section: null },   // 表达式模式时保存函数
+    expr: { px: 'cos(2*pi*v)', py: 'sin(2*pi*v)', pz: 'v', cx: 'cos(2*pi*u)', cy: 'sin(2*pi*u)' },
+    useExpr: false,
+    view: { yaw: 0.62, pitch: 0.42 },
+    persp: true,
+    nv: 56, nu: 56
+  };
+
+  function readParams() {
+    var cfg = { path: S.path, section: S.section, twist: S.twist, scale: S.scale, nv: S.nv, nu: S.nu };
+    if (S.useExpr) {
+      /* 表达式不合法：直接抛给 redraw 统一 catch 显示错误，不要静默回退到旧几何 */
+      cfg.path = EC.path([S.expr.px, S.expr.py, S.expr.pz]);
+      cfg.section = EC.section([S.expr.cx, S.expr.cy]);
+    }
+    return cfg;
+  }
+
+  /* ================= 绘制 ================= */
+  function fixedView(R, W, H, pad) {
+    var p = pad === undefined ? 26 : pad;
+    var scale = (Math.min(W, H) - 2 * p) / (2 * R);
+    return {
+      scale: scale, R: R,
+      toPx: function (x, y) { return [W / 2 + x * scale, H / 2 - y * scale]; }
+    };
+  }
+  function project3(p, yaw, pitch) {
+    var r = DE.rotatePlane(p, 1, 2, pitch);
+    r = DE.rotatePlane(r, 0, 2, yaw);
+    if (!S.persp) return [r[0], r[1]];
+    var dist = 8.0, fov = 44 * DEG;
+    var pp = DE.projectPerspective([r[0], r[1], r[2]], { eye: [0, 0, dist], target: [0, 0, 0], up: [0, 1, 0], fov: fov, near: 0.1, aspect: 1 });
+    if (!pp.visible) return null;
+    var f = 1 / Math.tan(fov / 2);
+    return [pp.x * dist / f, pp.y * dist / f];
+  }
+
+  function modelRadius(sm) {
+    var R = 0.6;
+    for (var j = 0; j < sm.nv; j++) for (var i = 0; i < sm.nu; i++) {
+      var p = sm.grid[j][i]; R = Math.max(R, Math.hypot(p[0], p[1], p[2]));
+    }
+    return R * 1.08;
+  }
+
+  function draw(sm, cfg) {
+    var cv = el('cv3d'), r = setupCanvas(cv), g = r.g, W = r.W, H = r.H;
+    var view = fixedView(modelRadius(sm), W, H, 26);
+    /* 坐标网格 */
+    g.save(); g.strokeStyle = COL.line; g.lineWidth = 1;
+    g.beginPath(); var o = view.toPx(0, 0); g.moveTo(0, o[1]); g.lineTo(W, o[1]); g.moveTo(o[0], 0); g.lineTo(o[0], H); g.stroke(); g.restore();
+    var proj = function (p) { return project3(p, S.view.yaw, S.view.pitch); };
+
+    /* 曲面线框：沿 u 的环（每个 v 一圈）+ 沿 v 的母线（每个 u 一条） */
+    g.save(); g.lineJoin = 'round';
+    /* 母线（沿路径方向）—— 先画，细一些 */
+    g.strokeStyle = COL.blue; g.lineWidth = 1; g.globalAlpha = 0.9;
+    for (var i = 0; i < sm.nu; i += 2) {
+      g.beginPath(); var started = false;
+      for (var j = 0; j < sm.nv; j++) {
+        var q = proj(sm.grid[j][i]); if (!q) { started = false; continue; }
+        var px = view.toPx(q[0], q[1]);
+        if (!started) { g.moveTo(px[0], px[1]); started = true; } else g.lineTo(px[0], px[1]);
+      }
+      g.stroke();
+    }
+    /* 环（截面）—— 每 4 个 v 画一圈 */
+    g.strokeStyle = COL.mute; g.lineWidth = 0.9; g.globalAlpha = 0.75;
+    for (var j2 = 0; j2 < sm.nv; j2 += 4) {
+      g.beginPath(); var st2 = false;
+      for (var i2 = 0; i2 <= sm.nu; i2++) {
+        var ii = i2 % sm.nu;
+        var q2 = proj(sm.grid[j2][ii]); if (!q2) { st2 = false; continue; }
+        var p2 = view.toPx(q2[0], q2[1]);
+        if (!st2) { g.moveTo(p2[0], p2[1]); st2 = true; } else g.lineTo(p2[0], p2[1]);
+      }
+      g.stroke();
+    }
+    g.restore();
+
+    /* 路径 γ(v)：橙粗线 */
+    g.save(); g.strokeStyle = COL.acc; g.lineWidth = 2.4; g.lineJoin = 'round';
+    g.beginPath(); var startedP = false;
+    for (var k = 0; k < sm.nv; k++) {
+      var qp = proj(sm.pathPts[k]); if (!qp) { startedP = false; continue; }
+      var pp = view.toPx(qp[0], qp[1]);
+      if (!startedP) { g.moveTo(pp[0], pp[1]); startedP = true; } else g.lineTo(pp[0], pp[1]);
+    }
+    g.stroke(); g.restore();
+
+    /* 折叠高亮：若存在折叠，标出截面交叠的位置 */
+    var fold = SW.foldCheck(cfg, sm);
+    if (fold.folded) {
+      label(g, '折叠：s·κ = ' + fmt(fold.value, 2) + ' > 1（管道内壁翻出）', 10, 14, COL.acc);
+    } else {
+      label(g, '无折叠（max s·κ = ' + fmt(fold.value, 2) + '）', 10, 14, COL.mute);
+    }
+    label(g, '截面 + 路径 + 扭转/缩放 → 扫掠面 · 拖动画布旋转', 10, H - 14, COL.mute);
+  }
+
+  /* ================= 信息面板 ================= */
+  function renderInfo(sm, cfg) {
+    var inv = SW.shapeInvariant(cfg, sm);
+    var fold = SW.foldCheck(cfg, sm);
+    var area = SW.surfaceArea(sm);
+    var pLen = SW.arcLength(sm.pathPts);
+    var cLen = SW.perimeter(sm.secFn, 256);
+    var html = '';
+    html += '<h3>构造</h3>';
+    html += '<div class="eqbox">' + eqML('S(u,v)=\\gamma(v)+s(v)\\,\\tilde{C}(u,v)', true) + '</div>';
+    html += '<div class="eqbox" style="margin-top:6px">' + eqML('\\tilde{C}=C_1\\,e_1+C_2\\,e_2,\\quad C=\\cos\\theta\\,(C_1,C_2)-\\sin\\theta\\,(-C_2,C_1)', true) + '</div>';
+    html += '<p class="status" style="margin:6px 0 0">扭转 θ(v) 把截面在法平面内转一个角（C=(C₁,C₂) → (C₁cosθ−C₂sinθ, C₁sinθ+C₂cosθ)）；缩放 s(v) 只把截面放大缩小。（公式里的尺度参数在面板下方可调。）</p>';
+    html += '<h3>当前参数</h3>';
+    html += '<div class="kv"><span>路径 γ(v)</span><b>' + (S.useExpr ? '表达式' : (SW.PATHS[S.path] ? SW.PATHS[S.path].zh : S.path)) + '</b></div>';
+    html += '<div class="kv"><span>截面 C(u)</span><b>' + (S.useExpr ? '表达式' : (SW.SECTIONS[S.section] ? SW.SECTIONS[S.section].zh : S.section)) + '</b></div>';
+    html += '<div class="kv"><span>扭转 θ(v)</span><b>' + fmt(S.twist, 3) + ' rad（' + fmt(S.twist / DEG, 0) + '°）</b></div>';
+    html += '<div class="kv"><span>缩放 s(v)</span><b>' + (typeof S.scale === 'number' ? fmt(S.scale, 3) + '（常数）' : '随 v 变化') + '</b></div>';
+    html += '<h3>不变量与判据</h3>';
+    html += '<div class="kv"><span>保形 |S−γ| = s·|C|</span><b>最大偏差 ' + inv.toExponential(1) + '</b></div>';
+    html += '<div class="kv"><span>折叠判据 max s·κ</span><b>' + fmt(fold.value, 4) + (fold.folded ? ' → 折叠（>1）' : ' → 不折叠') + '</b></div>';
+    html += '<div class="kv"><span>路径长 / 截面周长</span><b>' + fmt(pLen, 4) + ' / ' + fmt(cLen, 4) + '</b></div>';
+    html += '<div class="kv"><span>曲面面积（数值）</span><b>' + fmt(area, 4) + '</b></div>';
+    if (S.useExpr) {
+      html += '<div class="kv"><span>表达式状态</span><b class="' + (S.exprError ? 'bad' : '') + '">' + (S.exprError ? '错误：' + S.exprError : '解析通过') + '</b></div>';
+    }
+    html += '<h3>先预测，再验证</h3><details class="qa"><summary>把缩放拖到 1.6（圆环路径），会出现什么？把扭转拖到 180° 呢？</summary><p>缩放 1.6 > 路径曲率半径 1 → s·κ = 1.6 > 1，管道内壁翻出（折叠）。扭转只旋转截面、不改变到路径的距离（保形不变量仍为 0 误差），每引入 90° 扭转，方截面看起来就多转一个直角。</p></details>';
+    el('info').innerHTML = html;
+  }
+
+  /* ================= 控件 ================= */
+  function sliderRow(id, labelText, value, min, max, step, unit) {
+    return '<div class="row"><label for="' + id + '">' + labelHtml(labelText) + '</label>' +
+      '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '">' +
+      '<output id="' + id + 'v">' + fmt(value, 2) + (unit || '') + '</output></div>';
+  }
+  function labelHtml(text) {
+    var t = String(text || '');
+    if (t.indexOf('$') < 0) return t;
+    return t.replace(/\$([^$]+)\$/g, function (m, tex) { return MF.toMathML(tex, false); });
+  }
+
+  function renderControls() {
+    var html = '<h4>预设</h4><div class="chips">';
+    SW.PRESETS.forEach(function (p) { html += '<button type="button" data-preset="' + p.id + '"' + (S.sel === p.id && !S.useExpr ? ' class="on"' : '') + '>' + p.zh + '</button>'; });
+    html += '</div>';
+    html += '<h4>路径 γ(v)</h4><div class="chips">';
+    Object.keys(SW.PATHS).forEach(function (k) { html += '<button type="button" data-path="' + k + '"' + (!S.useExpr && S.path === k ? ' class="on"' : '') + '>' + SW.PATHS[k].zh + '</button>'; });
+    html += '</div>';
+    html += '<h4>截面 C(u)</h4><div class="chips">';
+    Object.keys(SW.SECTIONS).forEach(function (k) { html += '<button type="button" data-section="' + k + '"' + (!S.useExpr && S.section === k ? ' class="on"' : '') + '>' + SW.SECTIONS[k].zh + '</button>'; });
+    html += '</div>';
+    html += '<h4>变化律</h4>';
+    html += sliderRow('W_twist', '扭转 θ 总量（rad）', S.twist, -Math.PI, Math.PI, 0.05, '');
+    html += sliderRow('W_scale', '缩放 s', S.scale, 0.2, 2, 0.02, '');
+    html += '<h4>用表达式写路径与截面（受限表达式，变量 v / u）</h4>';
+    html += '<label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0 2px"><input type="checkbox" id="useExpr"' + (S.useExpr ? ' checked' : '') + '> 启用表达式</label>';
+    html += '<div class="expr">';
+    html += '<input id="ex_px" value="' + S.expr.px + '" aria-label="路径 x(v)">';
+    html += '<input id="ex_py" value="' + S.expr.py + '" aria-label="路径 y(v)">';
+    html += '<input id="ex_pz" value="' + S.expr.pz + '" aria-label="路径 z(v)">';
+    html += '<input id="ex_cx" value="' + S.expr.cx + '" aria-label="截面 x(u)">';
+    html += '<input id="ex_cy" value="' + S.expr.cy + '" aria-label="截面 y(u)">';
+    html += '</div><p class="status" style="margin:2px 0 0">三格路径 (x,y,z) 是 v∈[0,1] 的函数；两格截面 (x,y) 是 u∈[0,1) 的函数。语法同表达式内核：+ − × ÷ ^、sin cos tan exp log sqrt abs、pi e tau。</p>';
+    html += '<h4>视角与透视</h4>';
+    html += sliderRow('V_yaw', '偏航 yaw', Math.round(S.view.yaw / DEG), -180, 180, 1, '°');
+    html += sliderRow('V_pitch', '俯仰 pitch', Math.round(S.view.pitch / DEG), -90, 90, 1, '°');
+    html += '<label class="chk" style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="optPersp"' + (S.persp ? ' checked' : '') + '> 三维视窗用透视投影（取消为正交）</label>';
+    el('controls').innerHTML = html;
+  }
+
+  function wireControls() {
+    var c = el('controls');
+    c.querySelectorAll('input[type=range]').forEach(function (inp) {
+      on(inp, 'input', function () {
+        var id = inp.id, v = +inp.value, out = el(id + 'v');
+        if (id === 'W_twist') { S.twist = v; if (out) out.textContent = fmt(v, 2); }
+        else if (id === 'W_scale') { S.scale = v; if (out) out.textContent = fmt(v, 2); }
+        else if (id === 'V_yaw') { S.view.yaw = v * DEG; if (out) out.textContent = fmt(v, 0) + '°'; }
+        else if (id === 'V_pitch') { S.view.pitch = v * DEG; if (out) out.textContent = fmt(v, 0) + '°'; }
+        redraw();
+      });
+    });
+    var chk = el('optPersp'); if (chk) on(chk, 'change', function () { S.persp = chk.checked; redraw(); });
+    var ue = el('useExpr'); if (ue) on(ue, 'change', function () { S.useExpr = ue.checked; S.exprError = null; renderControls(); wireControls(); redraw(); });
+    ['px', 'py', 'pz', 'cx', 'cy'].forEach(function (k) {
+      var inp = el('ex_' + k); if (!inp) return;
+      on(inp, 'input', function () { S.expr[k] = inp.value; S.useExpr = true; redraw(); });
+    });
+    c.querySelectorAll('button[data-preset]').forEach(function (b) {
+      on(b, 'click', function () {
+        var pr = SW.preset(b.getAttribute('data-preset'));
+        S.sel = b.getAttribute('data-preset'); S.useExpr = false; S.exprError = null;
+        S.path = pr.cfg.path; S.section = pr.cfg.section;
+        S.twist = (typeof pr.cfg.twist === 'number') ? pr.cfg.twist : 0;
+        S.scale = (typeof pr.cfg.scale === 'number') ? pr.cfg.scale : 0.001;
+        if (typeof pr.cfg.scale === 'function') { S.scale = pr.cfg.scale(1) / 2 + 0.001; }
+        S.customScaleFn = (typeof pr.cfg.scale === 'function') ? pr.cfg.scale : null;
+        renderControls(); wireControls(); redraw();
+      });
+    });
+    c.querySelectorAll('button[data-path]').forEach(function (b) {
+      on(b, 'click', function () { S.path = b.getAttribute('data-path'); S.useExpr = false; S.sel = ''; renderControls(); wireControls(); redraw(); });
+    });
+    c.querySelectorAll('button[data-section]').forEach(function (b) {
+      on(b, 'click', function () { S.section = b.getAttribute('data-section'); S.useExpr = false; S.sel = ''; renderControls(); wireControls(); redraw(); });
+    });
+  }
+
+  /* ================= 拖拽 ================= */
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function setRange(id, v) { var e = el(id); if (e) e.value = v; var o = el(id + 'v'); if (o) o.textContent = fmt(v, 0) + '°'; }
+  function nudge3(dx, dy) {
+    S.view.yaw = clamp(S.view.yaw + dx * 0.008, -Math.PI, Math.PI);
+    S.view.pitch = clamp(S.view.pitch + dy * 0.008, -Math.PI / 2, Math.PI / 2);
+    setRange('V_yaw', Math.round(S.view.yaw / DEG)); setRange('V_pitch', Math.round(S.view.pitch / DEG));
+    redraw();
+  }
+  function bindDrag() {
+    var cv = el('cv3d'), dragging = false, lx = 0, ly = 0;
+    on(cv, 'pointerdown', function (ev) { dragging = true; lx = ev.clientX; ly = ev.clientY; cv.style.cursor = 'grabbing'; if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } ev.preventDefault(); });
+    on(cv, 'pointermove', function (ev) { if (!dragging) return; nudge3(ev.clientX - lx, ev.clientY - ly); lx = ev.clientX; ly = ev.clientY; });
+    function up() { if (!dragging) return; dragging = false; cv.style.cursor = ''; }
+    on(cv, 'pointerup', up); on(cv, 'pointercancel', up);
+  }
+
+  /* ================= 主重绘 ================= */
+  var lastSm = null, lastCfg = null;
+  function redraw() {
+    S.exprError = null; S.sampleError = null;
+    var cfg, sm;
+    try {
+      cfg = readParams();
+      if (cfg.scale === 0.001 && S.customScaleFn) cfg.scale = S.customScaleFn;
+      sm = SW.sample(cfg);
+    } catch (e) {
+      S.sampleError = e.message; S.exprError = e.message;
+      var s0 = el('status'); if (s0) s0.textContent = '表达式错误：' + e.message;
+      return;
+    }
+    lastSm = sm; lastCfg = cfg;
+    draw(sm, cfg);
+    renderInfo(sm, cfg);
+    var s = el('status');
+    if (s) s.textContent = '形态生成器：' + (S.useExpr ? '表达式模式' : (S.sel || (S.path + ' × ' + S.section))) + ' · 拖动画布旋转 · ' + sm.nv + '×' + sm.nu + ' 采样';
+  }
+
+  /* ================= 导出 ================= */
+  function exportPNG() {
+    var cv = el('cv3d'); var a = document.createElement('a');
+    a.download = 'abc-sweep-' + (S.sel || 'custom') + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+  }
+
+  /* ================= 初始化 ================= */
+  function applyPreset(id) {
+    var pr = SW.preset(id);
+    S.sel = id; S.useExpr = false; S.exprError = null;
+    S.path = pr.cfg.path; S.section = pr.cfg.section;
+    S.twist = typeof pr.cfg.twist === 'number' ? pr.cfg.twist : 0;
+    S.customScaleFn = typeof pr.cfg.scale === 'function' ? pr.cfg.scale : null;
+    S.scale = typeof pr.cfg.scale === 'number' ? pr.cfg.scale : 1;
+    renderControls(); wireControls(); redraw();
+  }
+
+  function init() {
+    readColors();
+    applyPreset('cylinder');
+    bindDrag();
+    on(el('btnReset'), 'click', function () { S.view = { yaw: 0.62, pitch: 0.42 }; S.persp = true; applyPreset('cylinder'); });
+    on(el('btnPng'), 'click', exportPNG);
+    window.addEventListener('resize', function () { redraw(); });
+    window.__ABC_SWEEP__ = {
+      state: S, engine: SW, expr: EC,
+      applyPreset: applyPreset, current: function () { return { sm: lastSm, cfg: lastCfg }; },
+      redraw: redraw, nudge3: nudge3
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>

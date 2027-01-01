@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ABC-04 曲面分类地图</title>
+<style>
+:root{
+  --abc-bg:#faf9f6; --abc-ink:#1c1b19; --abc-mute:#6a6155; --abc-line:#e4e0d6;
+  --abc-acc:#b3541e; --abc-blue:#2b4f81; --abc-soft:#f1ede4;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--abc-bg);color:var(--abc-ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--abc-acc);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(14px,3vw)}
+header{padding:18px 0 10px;border-bottom:1px solid var(--abc-line)}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:600}
+.sub{margin:4px 0 0;color:var(--abc-mute);font-size:13.5px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.nav a{display:inline-flex;align-items:center;border:1px solid #cfd9e6;border-radius:8px;padding:6px 11px;font-size:13.5px;min-height:36px;text-decoration:none;color:var(--abc-blue);background:#f6f9fc}
+.nav a:hover{background:#e8f0f9}
+main.wrap{padding-top:14px;padding-bottom:32px}
+.panel{background:#fff;border:1px solid var(--abc-line);border-radius:12px;padding:12px;margin-bottom:12px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters input[type=search]{border:1px solid var(--abc-line);border-radius:8px;padding:6px 9px;min-width:200px;background:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:var(--abc-soft);border:1px solid var(--abc-line);border-radius:8px;padding:5px 10px;font-size:13px}
+.chips button.on{background:var(--abc-blue);color:#fff;border-color:var(--abc-blue)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:10px}
+.card{border:1px solid var(--abc-line);border-radius:10px;padding:10px 12px;background:#fff}
+.card h3{margin:0;font-size:15px;font-weight:600}
+.card .en{margin:1px 0 4px;color:var(--abc-mute);font-size:12.5px}
+.card .eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:13.5px;background:var(--abc-soft);border-radius:6px;padding:4px 8px;margin:4px 0;overflow-x:auto}
+.card .note{font-size:12.5px;color:var(--abc-mute);margin:4px 0 0}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{display:inline-block;border:1px solid var(--abc-line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--abc-mute);background:var(--abc-soft)}
+.tag.b{color:var(--abc-blue);border-color:#cfd9e6;background:#eef3f9}
+.tag.a{color:var(--abc-acc);border-color:#e8c9b6;background:#fbeee6}
+.card .go{display:inline-block;margin-top:7px;font-size:12.5px;color:var(--abc-blue);text-decoration:none;border-bottom:1px dotted #cfd9e6}
+.facets{margin-top:6px;font-size:12.5px;color:var(--abc-mute)}
+.status{font-size:12.5px;color:var(--abc-mute);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ABC-04 曲面分类地图</h1>
+    <p class="sub">按代数次数、拓扑、生成方式交叉查曲面；一个对象挂在多个维度上，不是「一张表里的一个格」。</p>
+    <nav class="nav">
+      <a href="abc-hub.html">← ABC 首页</a>
+      <a href="surface-lab.html">← 曲面与实体实验室</a>
+      <a href="sweep-lab.html">形态生成器（扫掠）</a>
+      <a href="surface-fit.html">曲面拟合（反求）</a>
+      <a href="surface-convert.html">表达转换（隐式/参数/网格）</a>
+      <a href="dimension-lab.html">维度实验室</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel">
+    <div class="filters">
+      <input type="search" id="q" placeholder="搜索：名称 / 方程 / 生成方式（如 双曲、sweep）" aria-label="搜索曲面">
+      <div class="chips" id="famChips"></div>
+      <div class="chips" id="degChips"></div>
+    </div>
+    <div class="filters" style="margin-top:8px">
+      <div class="chips" id="topoChips"></div>
+      <div class="chips" id="consChips"></div>
+    </div>
+    <p class="facets" id="facets"></p>
+    <p class="status" id="status"></p>
+  </section>
+  <section class="grid" id="grid" aria-live="polite"></section>
+</main>
+<script>
+/* surface-catalog.js */
+/* surface-catalog.js — ABC-04 曲面分类地图（数据 + 检索，无 DOM，Node / 浏览器通用）
+ *
+ * 「对象库」而不是「一张表」：同一个曲面是一个对象，多个维度是它的标签。
+ * 每条：{ id, zh, en, family, degree, topology, construction, implicit, mathmap, note }
+ *   family       ：quadric（二次）| graph（高度场）| sweep（扫掠生成）| topology（拓扑）| differential（微分几何）
+ *   degree       ：代数次数（1/2/3/4/…/null 表示超越或非代数）
+ *   topology     ：{ closed, genus, orientable, compact }  —— 拓扑四元组（未知写 null）
+ *   construction ：生成方式，数组：implicit / graph / sweep / revolve / extrude / loft / level-set / fractal
+ *   implicit     ：隐式方程文本（没有写 null）
+ *   mathmap      ：MathMap 定义 id（没有写 null）
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SurfaceCatalog = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var ITEMS = [
+    /* ---- 二次曲面（对角型 / 一般型） ---- */
+    { id: 'sphere', zh: '球面', en: 'Sphere', family: 'quadric', degree: 2,
+      topology: { closed: true, genus: 0, orientable: true, compact: true },
+      construction: ['implicit', 'revolve', 'sweep'], implicit: 'x²+y²+z²=λ', mathmap: 'def_143',
+      note: '椭球面 a=b=c 的特例；唯一一个处处 K>0 且常数的闭曲面' },
+    { id: 'ellipsoid', zh: '椭球面', en: 'Ellipsoid', family: 'quadric', degree: 2,
+      topology: { closed: true, genus: 0, orientable: true, compact: true },
+      construction: ['implicit', 'revolve', 'sweep'], implicit: 'x²/a²+y²/b²+z²/c²=1', mathmap: null,
+      note: 'Σ 的特征值给主轴、特征向量给方向（正态分布的等密度面就是它）' },
+    { id: 'one-sheet', zh: '单叶双曲面', en: 'One-sheet hyperboloid', family: 'quadric', degree: 2,
+      topology: { closed: true, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'sweep'], implicit: 'x²/a²+y²/b²−z²/c²=1', mathmap: null,
+      note: '直纹面：两族直线都能铺满它；λ 拖到 0 变锥面' },
+    { id: 'two-sheet', zh: '双叶双曲面', en: 'Two-sheet hyperboloid', family: 'quadric', degree: 2,
+      topology: { closed: true, genus: null, orientable: true, compact: false },
+      construction: ['implicit'], implicit: 'x²/a²+y²/b²−z²/c²=−1', mathmap: null,
+      note: '两片互不相连；|z|<√λ 时水平截面为空' },
+    { id: 'cone', zh: '二次锥面', en: 'Quadric cone', family: 'quadric', degree: 2,
+      topology: { closed: true, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'revolve'], implicit: 'x²/a²+y²/b²−z²/c²=0', mathmap: null,
+      note: '顶点是奇点（非正则）；是 λ=0 的临界情形' },
+    { id: 'elliptic-cylinder', zh: '椭圆柱面', en: 'Elliptic cylinder', family: 'quadric', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'extrude', 'sweep'], implicit: 'x²/a²+y²/b²=1', mathmap: null,
+      note: '沿生成线平移对称；不是高度场（z 不出现）' },
+    { id: 'hyperbolic-cylinder', zh: '双曲柱面', en: 'Hyperbolic cylinder', family: 'quadric', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'extrude'], implicit: 'x²/a²−y²/b²=1', mathmap: null,
+      note: '秩 2 的退化二次曲面；与抛物柱面同属「柱」' },
+    { id: 'parabolic-cylinder', zh: '抛物柱面', en: 'Parabolic cylinder', family: 'quadric', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'extrude', 'graph'], implicit: 'y=x²/a²', mathmap: null,
+      note: '可写为高度场 z=f(x) 与 y 无关系；沿 y 平移' },
+    { id: 'elliptic-paraboloid', zh: '椭圆抛物面', en: 'Elliptic paraboloid', family: 'graph', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'graph'], implicit: 'z=x²/a²+y²/b²', mathmap: null,
+      note: 'K ≥ 0（顶点处 K=0）；唯一的无界「碗」' },
+    { id: 'hyperbolic-paraboloid', zh: '双曲抛物面（马鞍面）', en: 'Hyperbolic paraboloid', family: 'graph', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'graph'], implicit: 'z=x²/a²−y²/b²', mathmap: null,
+      note: 'K<0；z=0 截线是一对相交直线（直纹面之另一族）' },
+    /* ---- 高次 / 超越（代数次数、拓扑已知的） ---- */
+    { id: 'torus', zh: '圆环面', en: 'Torus', family: 'quadric', degree: 4,
+      topology: { closed: true, genus: 1, orientable: true, compact: true },
+      construction: ['revolve', 'sweep', 'implicit'], implicit: '(√(x²+y²)−R)²+z²=r²', mathmap: 'def_143',
+      note: '亏格 1 的最简闭曲面；是「圆绕圆」的旋转体（旋转+扫掠都能得到）' },
+    { id: 'cubic-surface', zh: '三次曲面', en: 'Cubic surface', family: 'quadric', degree: 3,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit'], implicit: 'F₃(x,y,z)=0', mathmap: 'def_030',
+      note: '27 条直线（Cayley–Salmon 定理）；研究级对象' },
+    { id: 'quartic-surface', zh: '四次曲面', en: 'Quartic surface', family: 'quadric', degree: 4,
+      topology: { closed: true, genus: null, orientable: true, compact: true },
+      construction: ['implicit'], implicit: 'F₄(x,y,z)=0', mathmap: 'def_026',
+      note: 'K3 曲面是其中一类（典范类平凡）' },
+    /* ---- 扫掠生成（v0.12 的可生成族） ---- */
+    { id: 'cylinder-sweep', zh: '（扫掠）圆柱面', en: 'Swept cylinder', family: 'sweep', degree: 2,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['sweep', 'extrude'], implicit: null, mathmap: null,
+      note: '直线路径 × 圆截面（扫掠的退化情形 = 拉伸）' },
+    { id: 'twisted-column', zh: '（扫掠）扭转柱面', en: 'Twisted column', family: 'sweep', degree: null,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['sweep'], implicit: null, mathmap: null,
+      note: '直线路径 × 方截面 + 扭转 θ(v)：θ 每加 90°，截面看起来多转一个直角；保形不变量仍为 0' },
+    { id: 'helix-tube', zh: '（扫掠）螺旋管', en: 'Helical tube', family: 'sweep', degree: null,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['sweep'], implicit: null, mathmap: null,
+      note: '螺旋路径 × 圆截面；半径过大时相邻圈相碰（s·κ>1 或自交粗筛）' },
+    { id: 'moebius', zh: '莫比乌斯带', en: 'Möbius strip', family: 'topology', degree: null,
+      topology: { closed: false, genus: null, orientable: false, compact: true },
+      construction: ['sweep'], implicit: null, mathmap: 'def_037',
+      note: '不可定向；扭转 180° 的带子首尾相接（扫掠的「扭转」在拓扑上的后果）' },
+    { id: 'klein', zh: '克莱因瓶（三维浸入）', en: 'Klein bottle (immersion in R³)', family: 'topology', degree: null,
+      topology: { closed: true, genus: null, orientable: false, compact: true },
+      construction: ['sweep'], implicit: null, mathmap: null,
+      note: '不可定向、无边界；在 R³ 里必然自交（浸入不是嵌入）' },
+    { id: 'minimal', zh: '极小曲面', en: 'Minimal surface', family: 'differential', degree: null,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['implicit', 'level-set'], implicit: 'H=0（平均曲率为零）', mathmap: null,
+      note: '悬链面、螺旋面、Schwarz P 等；H=0 是变分条件，不是代数方程' },
+    { id: 'gauss2d', zh: '二维正态密度曲面', en: '2D Gaussian density surface', family: 'graph', degree: null,
+      topology: { closed: false, genus: null, orientable: true, compact: false },
+      construction: ['graph', 'level-set'], implicit: 'z=A exp(−x²/2σx² − y²/2σy²)', mathmap: null,
+      note: '高度场；等密度线是椭圆 (x/σx)²+(y/σy)²=2ln(A/h)（h≥A 空集）' }
+  ];
+
+  /* 维度标签：默认 8 个维度，属性越全越靠左 */
+  var DIMS = ['family', 'degree', 'topology', 'construction', 'implicit', 'mathmap'];
+
+  function norm(s) { return String(s === undefined || s === null ? '' : s).toLowerCase(); }
+
+  /* 按标签筛选：filter = { q, family, degree, closed, orientable, construction, mathmap }，全部为「与」 */
+  function search(filter) {
+    var f = filter || {}, q = norm(f.q);
+    return ITEMS.filter(function (it) {
+      if (f.family && it.family !== f.family) return false;
+      if (f.degree !== undefined && f.degree !== null && f.degree !== '' && String(it.degree) !== String(f.degree)) return false;
+      if (f.closed !== undefined && it.topology.closed !== f.closed) return false;
+      if (f.orientable !== undefined && it.topology.orientable !== f.orientable) return false;
+      if (f.genus !== undefined && it.topology.genus !== f.genus) return false;
+      if (f.construction && it.construction.indexOf(f.construction) < 0) return false;
+      if (f.implicit === true && !it.implicit) return false;
+      if (q) {
+        var hay = norm(it.id + ' ' + it.zh + ' ' + it.en + ' ' + (it.implicit || '') + ' ' + (it.note || '') + ' ' + it.construction.join(' '));
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function get(id) {
+    for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) return ITEMS[i];
+    return null;
+  }
+
+  function facets() {
+    var fam = {}, deg = {}, cons = {};
+    ITEMS.forEach(function (it) {
+      fam[it.family] = (fam[it.family] || 0) + 1;
+      var d = String(it.degree);
+      deg[d] = (deg[d] || 0) + 1;
+      it.construction.forEach(function (c) { cons[c] = (cons[c] || 0) + 1; });
+    });
+    return { family: fam, degree: deg, construction: cons };
+  }
+
+  return { version: '0.1.0', items: ITEMS, dims: DIMS, search: search, get: get, facets: facets };
+});
+
+</script>
+<script>
+/* map.js */
+/* map.js — ABC-04 曲面分类地图界面（检索 + 卡片）
+ * 依赖：SurfaceCatalog（core/surface-catalog.js）。无第三方库。
+ * 事件用容器委托，只绑一次；chips 用 innerHTML 重绘，不重复绑监听。
+ */
+(function () {
+  'use strict';
+  var SC = window.SurfaceCatalog;
+  function el(id) { return document.getElementById(id); }
+  function on(e, ev, fn) { if (e) e.addEventListener(ev, fn); }
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  var FAM_ZH = { quadric: '二次曲面', graph: '高度场', sweep: '扫掠生成', topology: '拓扑曲型', differential: '微分几何' };
+  var CONS_ZH = { implicit: '隐式', graph: '高度场', sweep: '扫掠', revolve: '旋转', extrude: '拉伸', 'level-set': '等值面', loft: '放样', fractal: '分形' };
+  var DEG_ZH = { '2': '2 次', '3': '3 次', '4': '4 次', 'null': '非代数' };
+  var DEMO = {
+    sphere: 'index.html#sphere', ellipsoid: 'index.html#ellipsoid', 'one-sheet': 'index.html#one',
+    'two-sheet': 'index.html#two', cone: 'index.html#cone', 'elliptic-cylinder': 'index.html#cyl',
+    'elliptic-paraboloid': 'index.html#parab', 'hyperbolic-paraboloid': 'index.html#saddle',
+    gauss2d: 'index.html#gauss', 'cylinder-sweep': 'sweep.html', 'twisted-column': 'sweep.html#twisted-col',
+    'helix-tube': 'sweep.html#helix-tube', torus: 'sweep.html#torus'
+  };
+
+  var F = { q: '', family: null, degree: null, closed: null, orientable: null, construction: null };
+
+  function chip(attr, text, active) {
+    return '<button type="button" ' + attr + (active ? ' class="on"' : '') + '>' + text + '</button>';
+  }
+
+  function renderChips() {
+    var fac = SC.facets();
+    var html = chip('data-family=""', '全部', !F.family);
+    Object.keys(FAM_ZH).forEach(function (k) {
+      if (fac.family[k]) html += chip('data-family="' + k + '"', FAM_ZH[k] + ' ' + fac.family[k], F.family === k);
+    });
+    el('famChips').innerHTML = html;
+
+    var dh = chip('data-degree=""', '次数不限', F.degree === null);
+    ['2', '3', '4', 'null'].forEach(function (d) {
+      if (fac.degree[d]) dh += chip('data-degree="' + d + '"', DEG_ZH[d] + ' ' + fac.degree[d], String(F.degree) === d);
+    });
+    el('degChips').innerHTML = dh;
+
+    var th = chip('data-closed=""', '闭合不限', F.closed === null);
+    th += chip('data-closed="true"', '闭合 ' + SC.search({ closed: true }).length, F.closed === true);
+    th += chip('data-closed="false"', '开 ' + SC.search({ closed: false }).length, F.closed === false);
+    th += chip('data-orientable=""', '可定向不限', F.orientable === null);
+    th += chip('data-orientable="true"', '可定向', F.orientable === true);
+    th += chip('data-orientable="false"', '不可定向', F.orientable === false);
+    el('topoChips').innerHTML = th;
+
+    var ch = chip('data-construction=""', '生成方式不限', F.construction === null);
+    Object.keys(CONS_ZH).forEach(function (k) {
+      if (fac.construction[k]) ch += chip('data-construction="' + k + '"', CONS_ZH[k] + ' ' + fac.construction[k], F.construction === k);
+    });
+    el('consChips').innerHTML = ch;
+  }
+
+  function renderGrid() {
+    var list = SC.items.filter(function (it) {
+      if (F.family && it.family !== F.family) return false;
+      if (F.degree !== null) {
+        if (F.degree === 'null') { if (it.degree !== null) return false; }
+        else if (String(it.degree) !== String(F.degree)) return false;
+      }
+      if (F.closed !== null && it.topology.closed !== F.closed) return false;
+      if (F.orientable !== null && it.topology.orientable !== F.orientable) return false;
+      if (F.construction && it.construction.indexOf(F.construction) < 0) return false;
+      if (F.q) {
+        var hay = (it.id + ' ' + it.zh + ' ' + it.en + ' ' + (it.implicit || '') + ' ' + (it.note || '') + ' ' + it.construction.join(' ')).toLowerCase();
+        if (hay.indexOf(F.q.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+    var html = '';
+    list.forEach(function (it) {
+      var t = it.topology || {};
+      var tags = '';
+      tags += '<span class="tag b">' + (FAM_ZH[it.family] || it.family) + '</span>';
+      tags += '<span class="tag">' + (it.degree === null ? '非代数' : it.degree + ' 次') + '</span>';
+      tags += '<span class="tag">' + (t.closed ? '闭合' : '开') + '</span>';
+      if (t.orientable === false) tags += '<span class="tag a">不可定向</span>';
+      if (t.genus !== null && t.genus !== undefined) tags += '<span class="tag">亏格 ' + t.genus + '</span>';
+      it.construction.forEach(function (c) { tags += '<span class="tag">' + (CONS_ZH[c] || c) + '</span>'; });
+      if (it.mathmap) tags += '<span class="tag b">MathMap ' + it.mathmap + '</span>';
+      var demo = DEMO[it.id] ? '<a class="go" href="' + DEMO[it.id] + '">在实验室里看 →</a>' : '';
+      html += '<article class="card" data-id="' + it.id + '">' +
+        '<h3>' + esc(it.zh) + '</h3><p class="en">' + esc(it.en) + '</p>' +
+        (it.implicit ? '<div class="eq">' + esc(it.implicit) + '</div>' : '') +
+        '<p class="note">' + esc(it.note) + '</p>' +
+        '<div class="tags">' + tags + '</div>' + demo +
+        '</article>';
+    });
+    el('grid').innerHTML = html || '<p class="status">没有匹配的曲面。</p>';
+    var fac = SC.facets();
+    el('facets').textContent = '共 ' + SC.items.length + ' 个对象：' +
+      Object.keys(fac.family).map(function (k) { return (FAM_ZH[k] || k) + ' ' + fac.family[k]; }).join(' · ') +
+      '；当前显示 ' + list.length + ' 个。';
+    el('status').textContent = '筛选：' +
+      (F.q ? '关键词「' + F.q + '」 ' : '') +
+      (F.family ? '族=' + FAM_ZH[F.family] + ' ' : '') +
+      (F.degree !== null ? '次数=' + (F.degree === 'null' ? '非代数' : F.degree) + ' ' : '') +
+      (F.closed !== null ? (F.closed ? '闭合 ' : '开 ') : '') +
+      (F.orientable !== null ? (F.orientable ? '可定向 ' : '不可定向 ') : '') +
+      (F.construction ? CONS_ZH[F.construction] + ' ' : '') + '· 再点一次已选标签可取消';
+  }
+
+  function bindChip(rootId, attr, apply) {
+    on(el(rootId), 'click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[' + attr + ']') : null;
+      if (!b) return;
+      apply(b.getAttribute(attr));
+      renderChips(); renderGrid();
+    });
+  }
+
+  function init() {
+    on(el('q'), 'input', function () { F.q = el('q').value.trim(); renderGrid(); });
+    bindChip('famChips', 'data-family', function (v) { F.family = (v && v !== F.family) ? v : null; });
+    bindChip('degChips', 'data-degree', function (v) { F.degree = (!v || v === F.degree) ? null : v; });
+    function toggleBool(cur, v) {
+      /* v = 属性值；空字符串表示「不限」→ null；点已激活的同一选项 → 取消 */
+      if (v === '') return null;
+      var want = (v === 'true');
+      return cur === want ? null : want;
+    }
+    bindChip('topoChips', 'data-closed', function (v) { F.closed = toggleBool(F.closed, v); });
+    bindChip('topoChips', 'data-orientable', function (v) { F.orientable = toggleBool(F.orientable, v); });
+    bindChip('consChips', 'data-construction', function (v) { F.construction = (v && v !== F.construction) ? v : null; });
+    renderChips(); renderGrid();
+    window.__ABC_MAP__ = { state: F, catalog: SC, render: renderGrid, search: SC.search };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>

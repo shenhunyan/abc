@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ABC · A Beautiful Curve — 数学实验总入口</title>
+<style>
+:root{
+  --abc-bg:#faf9f6; --abc-ink:#1c1b19; --abc-mute:#6a6155; --abc-line:#e4e0d6;
+  --abc-acc:#b3541e; --abc-blue:#2b4f81; --abc-soft:#f1ede4;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--abc-bg);color:var(--abc-ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--abc-blue)}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(14px,3vw)}
+header{padding:26px 0 14px;border-bottom:1px solid var(--abc-line)}
+h1{font-size:26px;line-height:1.25;margin:0;font-weight:600;letter-spacing:.2px}
+.sub{margin:6px 0 0;color:var(--abc-mute);font-size:14px;max-width:820px}
+.lede{margin:10px 0 0;font-size:13.5px;color:var(--abc-mute);max-width:820px}
+main.wrap{padding-top:18px;padding-bottom:36px}
+.group{margin-bottom:22px}
+.group h2{font-size:15px;margin:0 0 2px;font-weight:600}
+.group .gh{color:var(--abc-mute);font-size:12.5px;margin:0 0 10px;letter-spacing:.4px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--abc-line);border-radius:12px;padding:14px 16px;text-decoration:none;color:inherit;transition:none}
+.card:hover{border-color:var(--abc-blue);box-shadow:0 0 0 1px var(--abc-blue) inset}
+.card .id{font-size:12px;color:var(--abc-mute);letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.card h3{margin:4px 0 2px;font-size:17px;font-weight:600}
+.card .en{color:var(--abc-mute);font-size:12.5px;margin:0 0 8px}
+.card .blurb{font-size:13px;line-height:1.55;margin:0 0 10px}
+.card .math{font-size:12.5px;color:var(--abc-mute);border-top:1px solid var(--abc-line);padding-top:8px;margin-top:auto}
+.card .tests{font-size:12px;color:var(--abc-mute);margin-top:3px}
+footer{border-top:1px solid var(--abc-line);padding:14px 0 30px;color:var(--abc-mute);font-size:12.5px}
+footer a{margin-right:14px}
+@media (max-width:640px){
+  h1{font-size:22px}
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ABC · A Beautiful Curve</h1>
+    <p class="sub">让数学成为可以被感知的世界。每个实验都是「对象 ≠ 表达 ≠ 图像」的一次操作：你可以改参数、看变化、读不变量。</p>
+    <p class="lede" id="lede"></p>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<footer class="wrap">
+  <span id="foot"></span>
+  <a href="../README.md">README</a>
+  <a href="../长期工作计划.md">长期工作计划</a>
+</footer>
+<script>
+/* lab-registry.js */
+/* lab-registry.js — ABC 实验登记表（数据，无 DOM）
+ * 一个对象库，不是「一个首页写死一堆链接」：每个实验是一个条目，页面从它渲染。
+ * 字段：id / zh / en / group / href（dev 相对路径）/ dist（单文件产物名）/ blurb / math / tests
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.LabRegistry = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var GROUPS = [
+    { id: 'dimension', zh: '维度与投影', en: 'Dimension' },
+    { id: 'surface', zh: '曲面与实体', en: 'Surface' },
+    { id: 'loop', zh: '学习闭环', en: 'Loop' }
+  ];
+
+  var LABS = [
+    {
+      id: 'ABC-03', zh: '维度实验室', en: 'Dimension Lab', group: 'dimension',
+      href: 'dimension-lab.html', dist: 'dimension-lab.html',
+      blurb: '改变维度与观察方向：升维、投影、截面、旋转。九个实验 A–I，对应 D01–D12。',
+      math: '正交/透视投影 · Givens 旋转 · 傅里叶高维来源',
+      tests: '103 条页面断言 · 14 条内核'
+    },
+    {
+      id: 'ABC-04', zh: '曲面与实体实验室', en: 'Surface Lab', group: 'surface',
+      href: 'surface-lab.html', dist: 'surface-lab.html',
+      blurb: '隐式曲面 F(x,y,z)=0：9 个二次曲面与高度场，拖动 λ 看连通性怎么变，切片读曲率。',
+      math: 'Sylvester 惯性指数 · 水平截面五种判定 · 高斯曲率',
+      tests: '79 条内核 · 32 条页面'
+    },
+    {
+      id: 'ABC-04-sweep', zh: '形态生成器 · 扫掠', en: 'Sweep Lab', group: 'surface',
+      href: 'sweep-lab.html', dist: 'sweep-lab.html',
+      blurb: '截面 + 路径 + 扭转 + 缩放 → S(u,v)。什么时候管子会自己穿过去（折叠）？',
+      math: '旋转最小标架 · 保形不变量 · s·κ>1 折叠判据',
+      tests: '36 条内核 · 17 条页面'
+    },
+    {
+      id: 'ABC-04-fit', zh: '曲面拟合 · 反求', en: 'Surface Fit', group: 'surface',
+      href: 'surface-fit.html', dist: 'surface-fit.html',
+      blurb: '给一堆散点，它可能是哪一个二次曲面？10 个系数齐次最小二乘 + RANSAC 抗离群。',
+      math: 'Jacobi 特征分解 · 惯性指数分类 · 一阶几何距离',
+      tests: '51 条内核 · 25 条页面'
+    },
+    {
+      id: 'ABC-04-convert', zh: '表达转换 · 隐式/参数/网格', en: 'Conversion', group: 'surface',
+      href: 'surface-convert.html', dist: 'surface-convert.html',
+      blurb: '同一个曲面三种写法：F=0 → S(u,v) → 三角网格。转过去再转回来，误差是什么量级？',
+      math: 'residual 1e-16 · 弦高 O(1/n²) · 往返有损',
+      tests: '43 条内核 · 19 条页面'
+    },
+    {
+      id: 'ABC-04-map', zh: '曲面分类地图', en: 'Surface Map', group: 'surface',
+      href: 'surface-map.html', dist: 'surface-map.html',
+      blurb: '20 个曲面对象 × 6 个维度标签：按族、次数、拓扑、生成方式交叉查。',
+      math: '拓扑四元组 · 生成方式 · MathMap 回链',
+      tests: '17 条页面'
+    },
+    {
+      id: 'LOOP', zh: '闭环「投影与信息损失」', en: 'Projection Loop', group: 'loop',
+      href: 'projection-loop.html', dist: 'projection-loop.html',
+      blurb: '16 个节点 / 25 道题 / 3 条路径：从定义到证据的完整学习闭环。',
+      math: '引用 MathMap 定义 · 判分内核（keywords/number/manual）',
+      tests: '14 条内核 · 58 条页面'
+    }
+  ];
+
+  function byGroup(g) { return LABS.filter(function (x) { return x.group === g; }); }
+  function get(id) { for (var i = 0; i < LABS.length; i++) if (LABS[i].id === id) return LABS[i]; return null; }
+
+  return { version: '0.1.0', groups: GROUPS, labs: LABS, byGroup: byGroup, get: get };
+});
+
+</script>
+<script>
+/* hub.js */
+/* hub.js — ABC 首页（从 LabRegistry 渲染）
+ * 依赖：core/lab-registry.js。无第三方库。
+ * 部署形态：开发版 labs/index.html 从 registry.href 取相对路径；
+ * 单文件产物 dist/abc-hub.html 里把相对路径替换成同目录产物名（build_surface 负责改写）。
+ */
+(function () {
+  'use strict';
+  var R = window.LabRegistry;
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function init() {
+    var html = '';
+    R.groups.forEach(function (g) {
+      var items = R.byGroup(g.id);
+      if (!items.length) return;
+      html += '<section class="group"><h2>' + esc(g.zh) + '</h2><p class="gh">' + esc(g.en) + '</p><div class="grid">';
+      items.forEach(function (it) {
+        html += '<a class="card" data-id="' + it.id + '" href="' + it.href + '">' +
+          '<span class="id">' + esc(it.id) + '</span>' +
+          '<h3>' + esc(it.zh) + '</h3>' +
+          '<p class="en">' + esc(it.en) + '</p>' +
+          '<p class="blurb">' + esc(it.blurb) + '</p>' +
+          '<p class="math">' + esc(it.math) + '</p>' +
+          '<p class="tests">' + esc(it.tests) + '</p>' +
+          '</a>';
+      });
+      html += '</div></section>';
+    });
+    el('main').innerHTML = html;
+    el('lede').textContent = '共 ' + R.labs.length + ' 个实验入口 · ' + R.groups.length + ' 个方向 · 全部单文件离线，可双击运行。';
+    el('foot').textContent = 'ABC v0.14 · ';
+    window.__ABC_HUB__ = { registry: R, cards: R.labs.length };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>

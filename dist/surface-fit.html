@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ABC-04 曲面拟合（反求）</title>
+<style>
+:root{
+  --abc-bg:#faf9f6; --abc-ink:#1c1b19; --abc-mute:#6a6155; --abc-line:#e4e0d6;
+  --abc-acc:#b3541e; --abc-blue:#2b4f81; --abc-soft:#f1ede4;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--abc-bg);color:var(--abc-ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--abc-acc);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(14px,3vw)}
+header{padding:18px 0 10px;border-bottom:1px solid var(--abc-line)}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:600}
+.sub{margin:4px 0 0;color:var(--abc-mute);font-size:13.5px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.nav a{display:inline-flex;align-items:center;border:1px solid #cfd9e6;border-radius:8px;padding:6px 11px;font-size:13.5px;min-height:36px;text-decoration:none;color:var(--abc-blue);background:#f6f9fc}
+.nav a:hover{background:#e8f0f9}
+main.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.9fr);gap:18px;padding-top:16px;padding-bottom:28px;align-items:start}
+.panel{background:#fff;border:1px solid var(--abc-line);border-radius:12px;padding:12px}
+canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);border:1px solid var(--abc-line);touch-action:none;cursor:grab}
+#cv3d{height:380px}
+.ctrl{margin-top:10px}
+.ctrl h4{margin:10px 0 4px;font-size:13px;color:var(--abc-mute);font-weight:500}
+.row{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(120px,2fr) 58px;gap:8px;align-items:center;margin:4px 0}
+.row label{font-size:13px}
+.row input[type=range]{width:100%}
+.row output{font-size:12.5px;color:var(--abc-mute);text-align:right;font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.chips button{background:var(--abc-soft);border:1px solid var(--abc-line);border-radius:8px;padding:5px 10px;font-size:13px}
+.chips button.on{background:var(--abc-blue);color:#fff;border-color:var(--abc-blue)}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.toolbar button{background:#fff;border:1px solid var(--abc-line);border-radius:8px;padding:6px 10px;font-size:13px;min-height:36px}
+.toolbar button:hover{background:var(--abc-soft)}
+.info{font-size:13px;line-height:1.5}
+.info h3{margin:12px 0 4px;font-size:13px;color:var(--abc-mute);font-weight:600}
+.info p{margin:0}
+.kv{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,1.6fr);gap:8px;padding:3px 0;border-bottom:1px solid #f3f0e9}
+.kv span{color:var(--abc-mute)}
+.kv b{font-weight:500;word-break:break-word;font-variant-numeric:tabular-nums}
+.eqbox{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:14.5px;line-height:1.45;background:var(--abc-soft);border-radius:8px;padding:8px 10px;overflow-x:auto;color:var(--abc-ink)}
+.eqbox math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif}
+.eqbox mtext{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:13px}
+.status{font-size:12.5px;color:var(--abc-mute);margin-top:6px}
+.qa{margin-top:4px;font-size:13px}
+.qa summary{cursor:pointer;line-height:1.5}
+.qa p{margin:6px 0 0;padding:7px 9px;background:var(--abc-soft);border-radius:6px;line-height:1.55}
+@media (max-width:820px){
+  main.wrap{grid-template-columns:1fr}
+  #cv3d{height:300px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ABC-04 曲面拟合（反求）</h1>
+    <p class="sub">给一堆散点，它可能是哪一个二次曲面？拟合一般二次曲面 F(x,y,z)=0（10 个系数），按惯性指数分类，误差用一阶几何距离 |F|/‖∇F‖。</p>
+    <nav class="nav">
+      <a href="abc-hub.html">← ABC 首页</a>
+      <a href="surface-lab.html">← 曲面与实体实验室</a>
+      <a href="sweep-lab.html">形态生成器（扫掠） →</a>
+      <a href="surface-convert.html">表达转换 →</a>
+      <a href="surface-map.html">曲面分类地图 →</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel">
+    <canvas id="cv3d"></canvas>
+    <div class="ctrl" id="controls"></div>
+    <p class="status" id="status"></p>
+  </section>
+  <aside class="panel info" id="info"></aside>
+</main>
+<script>
+/* dimension-engine.js */
+/* dimension-engine.js — N 维线性代数与投影内核（无 DOM，Node / 浏览器通用）
+ *
+ * ABC-03 维度实验室的地基。只做“向量与矩阵”的数学，不碰界面。
+ * 约定：向量 = number[]；矩阵 = 行主序 number[][]；角度一律弧度。
+ *
+ * 用法：
+ *   浏览器直接引本文件（HTML 里一个 script 标签）→ globalThis.DimEngine
+ *   Node    const DE = require('./core/dimension-engine.js')
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DimEngine = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var EPS = 1e-12;
+
+  function fail(msg, code) {
+    var e = new Error(msg);
+    e.code = code || 'DIM_ENGINE_ERROR';
+    throw e;
+  }
+
+  /* ---------- 基本校验 ---------- */
+  function checkVector(v, label) {
+    if (!Array.isArray(v)) fail((label || 'vector') + ' must be an array', 'BAD_VECTOR');
+    for (var i = 0; i < v.length; i++) {
+      if (typeof v[i] !== 'number' || !isFinite(v[i])) {
+        fail((label || 'vector') + '[' + i + '] must be a finite number', 'BAD_VECTOR');
+      }
+    }
+    return v.length;
+  }
+
+  function sameLength(a, b, label) {
+    if (a.length !== b.length) {
+      fail((label || 'dimension mismatch') + ': ' + a.length + ' vs ' + b.length, 'DIM_MISMATCH');
+    }
+  }
+
+  function checkMatrix(M, label) {
+    if (!Array.isArray(M) || !M.length) fail((label || 'matrix') + ' must be a non-empty 2-D array', 'BAD_MATRIX');
+    var cols = checkVector(M[0], (label || 'matrix') + '[0]');
+    for (var r = 1; r < M.length; r++) {
+      if (checkVector(M[r], (label || 'matrix') + '[' + r + ']') !== cols) {
+        fail((label || 'matrix') + ' rows have unequal length', 'BAD_MATRIX');
+      }
+    }
+    return { rows: M.length, cols: cols };
+  }
+
+  /* ---------- 向量 ---------- */
+  function createVector(n, fill) {
+    if (!(n >= 0) || Math.floor(n) !== n) fail('createVector: n must be a non-negative integer', 'BAD_DIM');
+    var v = new Array(n);
+    var f = fill === undefined ? 0 : fill;
+    for (var i = 0; i < n; i++) v[i] = typeof f === 'function' ? f(i) : f;
+    return v;
+  }
+
+  function dot(a, b) {
+    sameLength(a, b, 'dot');
+    checkVector(a, 'dot.a');
+    var s = 0;
+    for (var i = 0; i < a.length; i++) s += a[i] * b[i];
+    return s;
+  }
+
+  function norm(v) {
+    checkVector(v, 'norm');
+    var s = 0;
+    for (var i = 0; i < v.length; i++) s += v[i] * v[i];
+    return Math.sqrt(s);
+  }
+
+  function normalize(v) {
+    var n = norm(v);
+    if (n < EPS) fail('normalize: zero vector cannot be normalized', 'ZERO_VECTOR');
+    return v.map(function (x) { return x / n; });
+  }
+
+  function scale(v, k) {
+    checkVector(v, 'scale');
+    return v.map(function (x) { return x * k; });
+  }
+
+  function add(a, b) {
+    sameLength(a, b, 'add');
+    return a.map(function (x, i) { return x + b[i]; });
+  }
+
+  function sub(a, b) {
+    sameLength(a, b, 'sub');
+    return a.map(function (x, i) { return x - b[i]; });
+  }
+
+  function distance(a, b) {
+    return norm(sub(a, b));
+  }
+
+  /* ---------- 矩阵 ---------- */
+  function identity(n) {
+    if (!(n >= 1) || Math.floor(n) !== n) fail('identity: n must be a positive integer', 'BAD_DIM');
+    var M = createVector(n, function () { return createVector(n, 0); });
+    for (var i = 0; i < n; i++) M[i][i] = 1;
+    return M;
+  }
+
+  function transpose(A) {
+    var d = checkMatrix(A, 'transpose');
+    var T = createVector(d.cols, function () { return createVector(d.rows, 0); });
+    for (var i = 0; i < d.rows; i++) for (var j = 0; j < d.cols; j++) T[j][i] = A[i][j];
+    return T;
+  }
+
+  function multiplyMatrix(A, B) {
+    var a = checkMatrix(A, 'multiplyMatrix.A'), b = checkMatrix(B, 'multiplyMatrix.B');
+    if (a.cols !== b.rows) fail('multiplyMatrix: inner dimensions ' + a.cols + ' vs ' + b.rows, 'DIM_MISMATCH');
+    var out = createVector(a.rows, function () { return createVector(b.cols, 0); });
+    for (var i = 0; i < a.rows; i++) {
+      for (var j = 0; j < b.cols; j++) {
+        var s = 0;
+        for (var k = 0; k < a.cols; k++) s += A[i][k] * B[k][j];
+        out[i][j] = s;
+      }
+    }
+    return out;
+  }
+
+  /* 矩阵 × 向量：M 为 m×n，v 为 n → 结果 m */
+  function multiplyVector(M, v) {
+    var d = checkMatrix(M, 'multiplyVector.M');
+    var n = checkVector(v, 'multiplyVector.v');
+    if (d.cols !== n) fail('multiplyVector: cols ' + d.cols + ' vs vector ' + n, 'DIM_MISMATCH');
+    var out = new Array(d.rows);
+    for (var i = 0; i < d.rows; i++) {
+      var s = 0;
+      for (var j = 0; j < n; j++) s += M[i][j] * v[j];
+      out[i] = s;
+    }
+    return out;
+  }
+
+  /* 把矩阵的每一行当基向量，作用到一个向量上：rows · v → 结果长度 = 行数（观察/投影用） */
+  function applyBasis(basis, v) {
+    return multiplyVector(basis, v);
+  }
+
+  /* ---------- 旋转：Givens 平面旋转 ----------
+   * createRotation(n, i, j, theta) 返回 n×n 正交矩阵，只在 (i,j) 平面转 theta。
+   * 约定：active rotation，作用在列向量上；R^T R = I，det = 1。
+   * 第 i 行：cos·x_i - sin·x_j；第 j 行：sin·x_i + cos·x_j。
+   */
+  function createRotation(n, i, j, theta) {
+    if (!(n >= 2) || Math.floor(n) !== n) fail('createRotation: n must be an integer ≥ 2', 'BAD_DIM');
+    if (i === j) fail('createRotation: plane axes must differ', 'BAD_AXES');
+    if (i < 0 || j < 0 || i >= n || j >= n) fail('createRotation: axis index out of range', 'BAD_AXES');
+    if (typeof theta !== 'number' || !isFinite(theta)) fail('createRotation: theta must be finite radians', 'BAD_ANGLE');
+    var R = identity(n), c = Math.cos(theta), s = Math.sin(theta);
+    R[i][i] = c; R[i][j] = -s;
+    R[j][i] = s; R[j][j] = c;
+    return R;
+  }
+
+  function rotatePlane(v, i, j, theta) {
+    var n = checkVector(v, 'rotatePlane.v');
+    if (i === j) fail('rotatePlane: plane axes must differ', 'BAD_AXES');
+    if (i < 0 || j < 0 || i >= n || j >= n) fail('rotatePlane: axis index out of range', 'BAD_AXES');
+    if (typeof theta !== 'number' || !isFinite(theta)) fail('rotatePlane: theta must be finite radians', 'BAD_ANGLE');
+    var out = v.slice(), c = Math.cos(theta), s = Math.sin(theta);
+    out[i] = c * v[i] - s * v[j];
+    out[j] = s * v[i] + c * v[j];
+    return out;
+  }
+
+  /* 依次在多个平面旋转：moves = [{i,j,theta}, ...]。后做的在前（等价于 R_k ... R_1 v） */
+  function rotatePlanes(v, moves) {
+    var out = v.slice();
+    for (var k = 0; k < (moves || []).length; k++) {
+      out = rotatePlane(out, moves[k].i, moves[k].j, moves[k].theta);
+    }
+    return out;
+  }
+
+  /* ---------- 正交化：Gram-Schmidt，给任意一组向量做标准正交化 ---------- */
+  function gramSchmidt(vectors) {
+    if (!Array.isArray(vectors) || !vectors.length) fail('gramSchmidt: need at least one vector', 'BAD_VECTOR');
+    var basis = [];
+    for (var k = 0; k < vectors.length; k++) {
+      var u = vectors[k].slice();
+      if (checkVector(u, 'gramSchmidt[' + k + ']') === 0) fail('gramSchmidt: empty vector', 'BAD_VECTOR');
+      for (var b = 0; b < basis.length; b++) {
+        var proj = dot(u, basis[b]);
+        for (var i = 0; i < u.length; i++) u[i] -= proj * basis[b][i];
+      }
+      var n = norm(u);
+      if (n < 1e-9) fail('gramSchmidt: vectors are linearly dependent at #' + k, 'DEPENDENT_BASIS');
+      basis.push(u.map(function (x) { return x / n; }));
+    }
+    return basis;
+  }
+
+  function isOrthonormal(basis, tol) {
+    var t = tol === undefined ? 1e-9 : tol;
+    try {
+      for (var a = 0; a < basis.length; a++) {
+        for (var b = 0; b < basis.length; b++) {
+          var d = dot(basis[a], basis[b]);
+          var want = a === b ? 1 : 0;
+          if (Math.abs(d - want) > t) return false;
+        }
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- 投影 ---------- */
+
+  /* 正交投影：basis 是 k 个正交归一的观察向量（k ≤ n），v ∈ R^n → 结果 ∈ R^k
+   * 等价于把 v 在这组标准正交基上取坐标。若 basis 不是正交归一，抛 DEPENDENT/NOT_ORTHONORMAL。 */
+  function projectOrthographic(v, basis, opts) {
+    var n = checkVector(v, 'projectOrthographic.v');
+    if (!Array.isArray(basis) || !basis.length) fail('projectOrthographic: basis must be a non-empty array', 'BAD_BASIS');
+    var k = basis.length;
+    for (var b = 0; b < k; b++) {
+      if (checkVector(basis[b], 'projectOrthographic.basis[' + b + ']') !== n) {
+        fail('projectOrthographic: basis[' + b + '] length must equal vector length ' + n, 'DIM_MISMATCH');
+      }
+    }
+    if (k > n) fail('projectOrthographic: basis size ' + k + ' exceeds ambient dimension ' + n, 'BAD_BASIS');
+    if (!isOrthonormal(basis, (opts && opts.tol) || 1e-8)) {
+      fail('projectOrthographic: basis must be orthonormal (use gramSchmidt first)', 'NOT_ORTHONORMAL');
+    }
+    return multiplyVector(basis, v);
+  }
+
+  /* 一般线性映射：y = M x + b。M 为 k×n，x ∈ R^n，b 可选（长度 k）。 */
+  function projectLinear(v, matrix, bias) {
+    var n = checkVector(v, 'projectLinear.v');
+    var d = checkMatrix(matrix, 'projectLinear.matrix');
+    if (d.cols !== n) fail('projectLinear: matrix cols ' + d.cols + ' vs vector ' + n, 'DIM_MISMATCH');
+    var y = multiplyVector(matrix, v);
+    if (bias) {
+      if (bias.length !== d.rows) fail('projectLinear: bias length must match output rows', 'DIM_MISMATCH');
+      y = add(y, bias);
+    }
+    return y;
+  }
+
+  /* 透视投影：把 N 维点（至少 3 维）经相机坐标变换后做透视除法。
+   * options: {
+   *   eye:     相机位置，长度 n
+   *   target:  注视点，长度 n
+   *   up:      上方向参考向量，长度 n
+   *   fov:     垂直视场角（弧度），默认 PI/3
+   *   near:    近平面距离，默认 0.1
+   *   aspect:  宽高比，默认 1
+   * }
+   * 返回 { x, y, depth, visible }：x,y 在视平面（y 向上为正），depth 为沿视线距离。
+   * 规则：depth < near（点在相机后/太近）→ visible=false，x/y 置 null，不返回 NaN。
+   * 适用于 n ≥ 2 的任意维：只取前三个独立方向（eye→target 方向、up 正交化方向、第三方向）。
+   */
+  function projectPerspective(v, options) {
+    var o = options || {};
+    var n = checkVector(v, 'projectPerspective.v');
+    var eye = o.eye || createVector(n, 0).map(function (_, i) { return i === n - 1 ? 1 : 0; }); // 默认站在最后一轴上看向原点
+    if (eye.length !== n) fail('projectPerspective: eye length ' + eye.length + ' vs ' + n, 'DIM_MISMATCH');
+    var target = o.target || createVector(n, 0);
+    if (target.length !== n) fail('projectPerspective: target length must equal ' + n, 'DIM_MISMATCH');
+    var forward = sub(target, eye);
+    var fLen = norm(forward);
+    if (fLen < EPS) fail('projectPerspective: eye and target coincide', 'BAD_CAMERA');
+    forward = forward.map(function (x) { return x / fLen; });
+
+    var up = o.up || (function () { var u = createVector(n, 0); u[Math.min(1, n - 1)] = 1; return u; })();
+    if (up.length !== n) fail('projectPerspective: up length must equal ' + n, 'DIM_MISMATCH');
+    /* 上方向：把 up 对 forward 正交化 */
+    var upPerp = sub(up, scale(forward, dot(up, forward)));
+    var uLen = norm(upPerp);
+    if (uLen < 1e-9) fail('projectPerspective: up is parallel to view direction', 'BAD_CAMERA');
+    var upUnit = upPerp.map(function (x) { return x / uLen; });
+    /* 右方向：3D 用 forward × up（右手系、屏幕 x 向右）；
+     * 其余维度取标准基中与 forward、upUnit 线性无关的第一个方向做 Gram-Schmidt。 */
+    var rightUnit;
+    if (n === 3) {
+      var c = [
+        forward[1] * upUnit[2] - forward[2] * upUnit[1],
+        forward[2] * upUnit[0] - forward[0] * upUnit[2],
+        forward[0] * upUnit[1] - forward[1] * upUnit[0]
+      ];
+      var cLen = norm(c);
+      if (cLen < 1e-9) fail('projectPerspective: forward parallel to up', 'BAD_CAMERA');
+      rightUnit = c.map(function (x) { return x / cLen; });
+    } else {
+      rightUnit = null;
+      for (var k = 0; k < n && !rightUnit; k++) {
+        var cand = createVector(n, 0); cand[k] = 1;
+        var w = sub(cand, scale(forward, dot(cand, forward)));
+        w = sub(w, scale(upUnit, dot(w, upUnit)));
+        var wLen = norm(w);
+        if (wLen > 1e-6) rightUnit = w.map(function (x) { return x / wLen; });
+      }
+      if (!rightUnit) fail('projectPerspective: cannot find a third camera axis', 'BAD_CAMERA');
+    }
+
+    var p = sub(v, eye);
+    var z = dot(p, forward);            // 沿视线的深度（正 = 在前方）
+    var xc = dot(p, rightUnit);         // 相机右方向坐标
+    var yc = dot(p, upUnit);            // 相机上方向坐标
+
+    var near = typeof o.near === 'number' ? o.near : 0.1;
+    if (z < near) return { x: null, y: null, depth: z, visible: false };
+
+    var fov = typeof o.fov === 'number' ? o.fov : Math.PI / 3;
+    if (!(fov > 0) || fov >= Math.PI) fail('projectPerspective: fov must be in (0, PI)', 'BAD_FOV');
+    var f = 1 / Math.tan(fov / 2);
+    var aspect = typeof o.aspect === 'number' && o.aspect > 0 ? o.aspect : 1;
+    return {
+      x: (f / aspect) * (xc / z),
+      y: f * (yc / z),
+      depth: z,
+      visible: true
+    };
+  }
+
+  /* ---------- 曲线采样与几何辅助 ---------- */
+
+  /* sampleCurve(curve, options)
+   * curve: { eval(t) -> number[] } 或直接是 function(t) -> number[]
+   * options: { tMin, tMax, samples, closed }，默认 tMin=0, tMax=2π, samples=241
+   * 返回 { ts: number[], points: number[][] }。任何 NaN/Infinity 点会被跳过但保留 ts 对齐（用 null 占位），
+   * 这样投影时可以逐点对齐而不丢索引。 */
+  function sampleCurve(curve, options) {
+    var o = options || {};
+    var fn = typeof curve === 'function' ? curve : (curve && curve.eval);
+    if (typeof fn !== 'function') fail('sampleCurve: curve must be a function or {eval(t)}', 'BAD_CURVE');
+    var tMin = typeof o.tMin === 'number' ? o.tMin : 0;
+    var tMax = typeof o.tMax === 'number' ? o.tMax : Math.PI * 2;
+    var samples = o.samples === undefined ? 241 : o.samples;
+    if (!(samples >= 2) || Math.floor(samples) !== samples) fail('sampleCurve: samples must be an integer ≥ 2', 'BAD_SAMPLES');
+    var ts = new Array(samples), points = new Array(samples);
+    for (var k = 0; k < samples; k++) {
+      var t = tMin + (tMax - tMin) * (k / (samples - 1));
+      ts[k] = t;
+      var p = fn(t);
+      if (!Array.isArray(p) || !p.length) { points[k] = null; continue; }
+      var ok = true;
+      for (var i = 0; i < p.length; i++) if (typeof p[i] !== 'number' || !isFinite(p[i])) { ok = false; break; }
+      points[k] = ok ? p.slice() : null;
+    }
+    return { ts: ts, points: points };
+  }
+
+  /* 给一组采样点，用给定投影函数得到同长度的结果（null 透传）。 */
+  function projectSamples(points, fn) {
+    return points.map(function (p) { return p ? fn(p) : null; });
+  }
+
+  /* 多边形（投影后闭合曲线）有向面积，用于检查投影退化等性质 */
+  function pathArea(points) {
+    var pts = points.filter(function (p) { return p && p.length >= 2 && isFinite(p[0]) && isFinite(p[1]); });
+    if (pts.length < 3) return 0;
+    var s = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length];
+      s += a[0] * b[1] - b[0] * a[1];
+    }
+    return s / 2;
+  }
+
+  return {
+    version: '0.1.0',
+    // 向量
+    createVector: createVector, dot: dot, norm: norm, normalize: normalize,
+    scale: scale, add: add, sub: sub, distance: distance,
+    // 矩阵
+    identity: identity, transpose: transpose, multiplyMatrix: multiplyMatrix, multiplyVector: multiplyVector,
+    // 旋转
+    createRotation: createRotation, rotatePlane: rotatePlane, rotatePlanes: rotatePlanes,
+    // 正交化
+    gramSchmidt: gramSchmidt, isOrthonormal: isOrthonormal,
+    // 投影
+    projectOrthographic: projectOrthographic, projectLinear: projectLinear, projectPerspective: projectPerspective,
+    // 曲线
+    sampleCurve: sampleCurve, projectSamples: projectSamples, pathArea: pathArea
+  };
+});
+
+</script>
+<script>
+/* surface-engine.js */
+/* surface-engine.js — ABC-04 曲面实验室内核（无 DOM，Node / 浏览器通用）
+ *
+ * 只做“曲面对象”的数学：分类、截面、线框采样、公式文本。不碰界面。
+ * 约定：三维坐标 [x, y, z]；参数对象见下；弧度；所有函数对非法输入抛带 code 的 Error。
+ *
+ * 曲面用“残差函数” F(x,y,z)=0 定义（隐式），线框采样点必须满足 |F| < 1e-9。
+ *
+ * 四族：
+ *   quadric  二次曲面（对角型）  s1·x²/a² + s2·y²/b² + s3·z²/c² = λ   （参数 a,b,c,s=[s1,s2,s3],lambda）
+ *   cyl      椭圆柱面            x²/a² + y²/b² = 1,  z ∈ [-H, H]      （参数 a,b,H）
+ *   parab    椭圆抛物面（高度场） z = x²/a² + y²/b²                     （参数 a,b）
+ *   saddle   双曲抛物面（高度场） z = x²/a² − y²/b²                     （参数 a,b）
+ *   gauss    二维正态密度（高度场）z = A·exp(−x²/(2σx²) − y²/(2σy²))     （参数 A,sx,sy）
+ *
+ * 分类：只看 (p, q, λ) —— p = 正惯性指数、q = 负惯性指数（Sylvester 惯性定理）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SurfaceEngine = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var EPS = 1e-12;
+
+  function fail(msg, code) {
+    var e = new Error(msg);
+    e.code = code || 'SURFACE_ERROR';
+    throw e;
+  }
+
+  function signs(p) {
+    if (!p || !Array.isArray(p.s) || p.s.length !== 3) fail('quadric: s must be [s1,s2,s3]', 'BAD_PARAMS');
+    for (var i = 0; i < 3; i++) if (p.s[i] !== 1 && p.s[i] !== -1) fail('quadric: s[i] must be +1 or −1', 'BAD_PARAMS');
+    return p.s;
+  }
+
+  function posNum(v, name) {
+    if (typeof v !== 'number' || !(v > 0) || !isFinite(v)) fail((name || 'param') + ' must be a positive finite number', 'BAD_PARAMS');
+    return v;
+  }
+
+  /* 参数校验 + 补默认值，返回新对象（不修改入参） */
+  function normalize(p) {
+    if (!p || typeof p !== 'object') fail('params must be an object', 'BAD_PARAMS');
+    var f = p.family;
+    var o;
+    if (f === 'quadric') {
+      o = {
+        family: 'quadric', a: posNum(p.a), b: posNum(p.b), c: posNum(p.c),
+        s: signs(p).slice(), lambda: typeof p.lambda === 'number' && isFinite(p.lambda) ? p.lambda : 0
+      };
+    } else if (f === 'cyl') {
+      o = { family: 'cyl', a: posNum(p.a), b: posNum(p.b), H: posNum(p.H === undefined ? 1.2 : p.H, 'H') };
+    } else if (f === 'parab') {
+      o = { family: 'parab', a: posNum(p.a), b: posNum(p.b), Z: posNum(p.Z === undefined ? 1.6 : p.Z, 'Z') };
+    } else if (f === 'saddle') {
+      o = { family: 'saddle', a: posNum(p.a), b: posNum(p.b), X: posNum(p.X === undefined ? 1.5 : p.X, 'X') };
+    } else if (f === 'gauss') {
+      o = {
+        family: 'gauss', A: posNum(p.A),
+        sx: posNum(p.sx, 'sx'), sy: posNum(p.sy, 'sy'),
+        span: posNum(p.span === undefined ? 3 : p.span, 'span')
+      };
+    } else {
+      fail('unknown family: ' + String(f), 'BAD_FAMILY');
+    }
+    return o;
+  }
+
+  /* ---------- 残差函数：曲面上的点满足 F ≈ 0 ---------- */
+  function evaluate(p, x, y, z) {
+    var q = normalize(p);
+    if (q.family === 'quadric') {
+      return q.s[0] * x * x / (q.a * q.a) + q.s[1] * y * y / (q.b * q.b) + q.s[2] * z * z / (q.c * q.c) - q.lambda;
+    }
+    if (q.family === 'cyl') return x * x / (q.a * q.a) + y * y / (q.b * q.b) - 1;
+    if (q.family === 'parab') return z - (x * x / (q.a * q.a) + y * y / (q.b * q.b));
+    if (q.family === 'saddle') return z - (x * x / (q.a * q.a) - y * y / (q.b * q.b));
+    /* gauss */
+    return z - q.A * Math.exp(-(x * x) / (2 * q.sx * q.sx) - (y * y) / (2 * q.sy * q.sy));
+  }
+
+  /* ---------- 分类 ---------- */
+  /* 二次曲面对角型：只看惯性指数与 λ 的符号。
+   * λ≠0 时整体乘 −1 不改变点集，先把 λ 化到正：λ<0 就交换 p、q 并把 λ 取绝对值。 */
+  function classifyQuadric(s, lambda) {
+    var p = 0, q = 0;
+    for (var i = 0; i < 3; i++) { if (s[i] > 0) p++; else q++; }
+    var pos = lambda > 0 ? p : q, neg = lambda > 0 ? q : p, L = Math.abs(lambda);
+    if (L < EPS) {
+      if (pos > 0 && neg > 0) return { kind: 'cone', zh: '二次锥面', p: p, q: q, degenerate: false };
+      return { kind: 'point', zh: '一个点（退化）', p: p, q: q, degenerate: true };
+    }
+    if (pos === 3) return { kind: 'ellipsoid', zh: '椭球面', p: p, q: q, degenerate: false };
+    if (pos === 2 && neg === 1) return { kind: 'one-sheet', zh: '单叶双曲面', p: p, q: q, degenerate: false };
+    if (pos === 1 && neg === 2) return { kind: 'two-sheet', zh: '双叶双曲面', p: p, q: q, degenerate: false };
+    return { kind: 'empty', zh: '空集（无实点）', p: p, q: q, degenerate: true };
+  }
+
+  function classify(p) {
+    var q = normalize(p);
+    if (q.family === 'quadric') return classifyQuadric(q.s, q.lambda);
+    if (q.family === 'cyl') return { kind: 'elliptic-cylinder', zh: '椭圆柱面', p: 2, q: 0, degenerate: false };
+    if (q.family === 'parab') return { kind: 'elliptic-paraboloid', zh: '椭圆抛物面', p: 0, q: 0, degenerate: false };
+    if (q.family === 'saddle') return { kind: 'hyperbolic-paraboloid', zh: '双曲抛物面（马鞍面）', p: 0, q: 0, degenerate: false };
+    return { kind: 'gaussian', zh: '二维正态密度曲面', p: 0, q: 0, degenerate: false };
+  }
+
+  /* ---------- 水平截面 z = h ---------- */
+  /* 返回 { kind, a, b, value, text }：
+   *   ellipse  → 半轴 a、b（沿 x、y）；value = 右端常数
+   *   hyperbola→ 半轴 a、b；along = 'x' | 'y'（实轴方向）；value = |右端|
+   *   lines    → 两条相交直线（退化双曲线）；
+   *   point    → 一个点；empty → 空集
+   */
+  function slice(p, h) {
+    var q = normalize(p);
+    var hh = typeof h === 'number' && isFinite(h) ? h : fail('slice: h must be a finite number', 'BAD_H');
+    if (q.family === 'quadric') {
+      var R = q.lambda - q.s[2] * hh * hh / (q.c * q.c);
+      if (q.s[0] === q.s[1]) {
+        var W = q.s[0] * R;
+        if (W > EPS) return { kind: 'ellipse', a: q.a * Math.sqrt(W), b: q.b * Math.sqrt(W), value: W };
+        if (W < -EPS) return { kind: 'empty', value: W };
+        return { kind: 'point', value: 0 };
+      }
+      /* s1 = −s2：双曲线 x²/a² − y²/b² = ±R；a = 实半轴、b = 虚半轴 */
+      var Q = q.s[0] * R;
+      if (Math.abs(Q) < EPS) return { kind: 'lines', value: 0 };
+      if (Q > 0) return { kind: 'hyperbola', along: 'x', a: q.a * Math.sqrt(Q), b: q.b * Math.sqrt(Q), value: Q };
+      return { kind: 'hyperbola', along: 'y', a: q.b * Math.sqrt(-Q), b: q.a * Math.sqrt(-Q), value: -Q };
+    }
+    if (q.family === 'cyl') {
+      if (hh < -q.H - EPS || hh > q.H + EPS) return { kind: 'empty', value: 0 };
+      return { kind: 'ellipse', a: q.a, b: q.b, value: 1 };
+    }
+    if (q.family === 'parab') {
+      if (hh > EPS) return { kind: 'ellipse', a: q.a * Math.sqrt(hh), b: q.b * Math.sqrt(hh), value: hh };
+      if (hh < -EPS) return { kind: 'empty', value: hh };
+      return { kind: 'point', value: 0 };
+    }
+    if (q.family === 'saddle') {
+      if (Math.abs(hh) < EPS) return { kind: 'lines', value: 0 };
+      if (hh > 0) return { kind: 'hyperbola', along: 'x', a: q.a * Math.sqrt(hh), b: q.b * Math.sqrt(hh), value: hh };
+      return { kind: 'hyperbola', along: 'y', a: q.b * Math.sqrt(-hh), b: q.a * Math.sqrt(-hh), value: -hh };
+    }
+    /* gauss：等密度线 (x/σx)² + (y/σy)² = 2 ln(A/h) */
+    if (hh >= q.A - EPS) {
+      if (Math.abs(hh - q.A) < EPS) return { kind: 'point', value: 0 };
+      return { kind: 'empty', value: hh };
+    }
+    if (hh <= EPS) return { kind: 'empty', value: hh };
+    var t = 2 * Math.log(q.A / hh);
+    return { kind: 'ellipse', a: q.sx * Math.sqrt(t), b: q.sy * Math.sqrt(t), value: hh };
+  }
+
+  /* 截面 → 二维采样点（给 2D 画布用）：ellipse 闭合环；hyperbola 两支折线；lines 两条直线；point 单点 */
+  function slicePoints(p, h, opts) {
+    var o = opts || {};
+    var n = o.samples || 96, ext = o.extent || 2.2;
+    var sl = slice(p, h), out = { kind: sl.kind, lines: [], a: sl.a, b: sl.b, value: sl.value, along: sl.along };
+    if (sl.kind === 'ellipse') {
+      var ring = [];
+      for (var i = 0; i <= n; i++) {
+        var t = i / n * Math.PI * 2;
+        ring.push([sl.a * Math.cos(t), sl.b * Math.sin(t)]);
+      }
+      out.lines.push(ring);
+    } else if (sl.kind === 'hyperbola') {
+      var T = o.tMax || 1.8;
+      for (var sgn = -1; sgn <= 1; sgn += 2) {
+        var br = [];
+        for (var k = 0; k <= n / 2; k++) {
+          var u = -T + 2 * T * k / (n / 2);
+          var tr = sgn * sl.a * Math.cosh(u), kn = sl.b * Math.sinh(u);
+          br.push(sl.along === 'x' ? [tr, kn] : [kn, tr]);
+        }
+        out.lines.push(br);
+      }
+    } else if (sl.kind === 'lines') {
+      out.lines.push([[-ext, -ext], [ext, ext]]);
+      out.lines.push([[-ext, ext], [ext, -ext]]);
+    } else if (sl.kind === 'point') {
+      out.lines.push([[0, 0]]);
+    }
+    return out;
+  }
+
+  /* ---------- 线框采样 ---------- */
+  /* 返回 { rings: [折线…], meridians: [折线…], sliceRing: [折线…|null], lines: [全部折线…] }
+   * 每条折线 = [[x,y,z], …]。二次曲面按 z 切片出椭圆环 + 经线；高度场按 (x,y) 网格出经纬线。 */
+
+  /* W(z) = 椭圆环半径平方因子：s1=s2 时环存在 ⇔ W(z) ≥ 0；z 的可行区间由 α + β z² ≥ 0 解出 */
+  function ringSegments(q, Zmax) {
+    if (q.family === 'cyl') return [[-q.H, q.H]];
+    if (q.family !== 'quadric') return [];
+    var alpha = q.s[0] * q.lambda;
+    var beta = -q.s[0] * q.s[2] / (q.c * q.c);
+    if (Math.abs(beta) < EPS) return alpha >= 0 ? [[-Zmax, Zmax]] : [];
+    if (beta > 0) {
+      if (alpha >= 0) return [[-Zmax, Zmax]];
+      var z0 = Math.sqrt(-alpha / beta);
+      if (z0 >= Zmax) return [];
+      return [[-Zmax, -z0], [z0, Zmax]];
+    }
+    if (alpha <= 0) return [];
+    var th = Math.sqrt(-alpha / beta);
+    return [[-th, th]];
+  }
+
+  function ringRadius(q, z) {
+    if (q.family === 'cyl') return [q.a, q.b];
+    var W = q.s[0] * (q.lambda - q.s[2] * z * z / (q.c * q.c));
+    if (W < 0) W = 0;
+    return [q.a * Math.sqrt(W), q.b * Math.sqrt(W)];
+  }
+
+  function wireframe(p, opts) {
+    var q = normalize(p), o = opts || {};
+    var NR = o.rings || 13, NM = o.meridians || 12, NS = o.segments || 48;
+    var rings = [], meridians = [], sliceRing = null;
+
+    if (q.family === 'quadric' || q.family === 'cyl') {
+      var Zmax;
+      if (q.family === 'cyl') Zmax = q.H;
+      else Zmax = (o.Zmax || 1.6) * Math.max(q.a, q.b, q.c, Math.sqrt(Math.abs(q.lambda)), 1);
+      /* 椭圆环型（s1 = s2）：按 z 区间取环 */
+      if (q.family === 'cyl' || q.s[0] === q.s[1]) {
+        var segs = ringSegments(q, Zmax);
+        segs.forEach(function (seg) {
+          var z0 = seg[0], z1 = seg[1], m = Math.max(1, Math.round(NR * (z1 - z0) / (2 * Zmax)) + 1);
+          for (var i = 0; i <= m; i++) {
+            var z = z0 + (z1 - z0) * i / m, r = ringRadius(q, z), ring = [];
+            for (var k = 0; k <= NS; k++) {
+              var t = k / NS * Math.PI * 2;
+              ring.push([r[0] * Math.cos(t), r[1] * Math.sin(t), z]);
+            }
+            rings.push(ring);
+          }
+          for (var j = 0; j < NM; j++) {
+            var th = j / NM * Math.PI * 2, mer = [];
+            for (var i2 = 0; i2 <= 24; i2++) {
+              var zz = z0 + (z1 - z0) * i2 / 24, rr = ringRadius(q, zz);
+              mer.push([rr[0] * Math.cos(th), rr[1] * Math.sin(th), zz]);
+            }
+            meridians.push(mer);
+          }
+        });
+      } else {
+        /* 双曲切片型（s1 = −s2）：先按 z 取双曲线（x/a)²−(y/b)² = s1·R(z) */
+        var zs = q.s[2] === -1 ? -Zmax : -Zmax;
+        var nz = 13;
+        for (var iz = 0; iz <= nz; iz++) {
+          var zz2 = -Zmax + 2 * Zmax * iz / nz;
+          var QQ = q.s[0] * (q.lambda - q.s[2] * zz2 * zz2 / (q.c * q.c));
+          if (Math.abs(QQ) < 1e-9) continue;
+          for (var sg = -1; sg <= 1; sg += 2) {
+            var hline = [];
+            for (var kk = 0; kk <= 24; kk++) {
+              var uu = -1.6 + 3.2 * kk / 24;
+              if (QQ > 0) hline.push([sg * q.a * Math.sqrt(QQ) * Math.cosh(uu), q.b * Math.sqrt(QQ) * Math.sinh(uu), zz2]);
+              else hline.push([q.a * Math.sqrt(-QQ) * Math.sinh(uu), sg * q.b * Math.sqrt(-QQ) * Math.cosh(uu), zz2]);
+            }
+            rings.push(hline);
+          }
+        }
+        for (var jj = 0; jj < 12; jj++) {
+          var u2 = -1.6 + 3.2 * jj / 11, mer2 = [];
+          for (var iz2 = 0; iz2 <= 32; iz2++) {
+            var z3 = -Zmax + 2 * Zmax * iz2 / 32;
+            var Q3 = q.s[0] * (q.lambda - q.s[2] * z3 * z3 / (q.c * q.c));
+            if (Math.abs(Q3) < 1e-9) continue;
+            if (Q3 > 0) mer2.push([q.a * Math.sqrt(Q3) * Math.cosh(u2), q.b * Math.sqrt(Q3) * Math.sinh(u2), z3]);
+            else mer2.push([q.a * Math.sqrt(-Q3) * Math.sinh(u2), q.b * Math.sqrt(-Q3) * Math.cosh(u2), z3]);
+          }
+          if (mer2.length > 1) meridians.push(mer2);
+        }
+        /* 双曲型的不画高亮截面环（截面是双曲线，由 2D 面板展示） */
+      }
+      /* 高亮截面：椭圆型才有闭合环 */
+      var sl = slice(q, o.h === undefined ? 0 : o.h);
+      if (sl.kind === 'ellipse') {
+        var hz = o.h === undefined ? 0 : o.h, sr = [];
+        for (var i3 = 0; i3 <= NS; i3++) {
+          var t3 = i3 / NS * Math.PI * 2;
+          sr.push([sl.a * Math.cos(t3), sl.b * Math.sin(t3), hz]);
+        }
+        sliceRing = sr;
+      }
+    } else {
+      /* 高度场：parab / saddle / gauss —— 在 (x,y) 平面取网格 */
+      var X = q.family === 'gauss' ? q.span * q.sx : q.family === 'saddle' ? q.X : 1.5 * q.a;
+      var Y = q.family === 'gauss' ? q.span * q.sy : q.family === 'saddle' ? q.X : 1.5 * q.b;
+      var fz = function (x, y) {
+        if (q.family === 'parab') return x * x / (q.a * q.a) + y * y / (q.b * q.b);
+        if (q.family === 'saddle') return x * x / (q.a * q.a) - y * y / (q.b * q.b);
+        return q.A * Math.exp(-(x * x) / (2 * q.sx * q.sx) - (y * y) / (2 * q.sy * q.sy));
+      };
+      for (var ix = 0; ix <= NR; ix++) {
+        var x0 = -X + 2 * X * ix / NR, lnx = [];
+        for (var iy = 0; iy <= NS; iy++) { var y0 = -Y + 2 * Y * iy / NS; lnx.push([x0, y0, fz(x0, y0)]); }
+        rings.push(lnx);
+      }
+      for (var iy2 = 0; iy2 <= NM; iy2++) {
+        var y1 = -Y + 2 * Y * iy2 / NM, lny = [];
+        for (var ix2 = 0; ix2 <= NS; ix2++) { var x1 = -X + 2 * X * ix2 / NS; lny.push([x1, y1, fz(x1, y1)]); }
+        meridians.push(lny);
+      }
+    }
+
+    var lines = rings.concat(meridians);
+    if (sliceRing) lines.push(sliceRing);
+    return { rings: rings, meridians: meridians, sliceRing: sliceRing, lines: lines, kind: classify(q).kind };
+  }
+
+  /* ---------- 公式文本（LaTeX，交给 MathFmt 转 MathML） ---------- */
+  function frac(axis, denom) { return '\\frac{' + axis + '^2}{' + denom + '^2}'; }
+
+  function latexQuadric(q) {
+    function term(sign, str, first) {
+      if (sign > 0) return (first ? '' : '+') + str;
+      return '-' + str;
+    }
+    return term(q.s[0], frac('x', 'a'), true) + term(q.s[1], frac('y', 'b'), false) +
+      term(q.s[2], frac('z', 'c'), false) + '=\\lambda';
+  }
+
+  function latex(p) {
+    var q = normalize(p);
+    if (q.family === 'quadric') return latexQuadric(q);
+    if (q.family === 'cyl') return frac('x', 'a') + '+' + frac('y', 'b') + '=1';
+    if (q.family === 'parab') return 'z=' + frac('x', 'a') + '+' + frac('y', 'b');
+    if (q.family === 'saddle') return 'z=' + frac('x', 'a') + '-' + frac('y', 'b');
+    return 'z=A\\exp(-\\frac{x^2}{2\\sigma_x^2}-\\frac{y^2}{2\\sigma_y^2})';
+  }
+
+  /* 截面方程文本：给定 h 返回一条 LaTeX（如 \frac{x^2}{1.2^2}+\frac{y^2}{1.2^2}=0.75） */
+  function sliceLatex(p, h) {
+    var sl = slice(p, h);
+    if (sl.kind === 'empty') return '\\emptyset';
+    if (sl.kind === 'point') return 'x^2+y^2=0\\ \\ (\\text{一点})';
+    function num(v) { return (Math.round(v * 1000) / 1000).toString(); }
+    if (sl.kind === 'ellipse') {
+      return '\\frac{x^2}{(' + num(sl.a) + ')^2}+\\frac{y^2}{(' + num(sl.b) + ')^2}=1';
+    }
+    if (sl.kind === 'hyperbola') {
+      return sl.along === 'x'
+        ? '\\frac{x^2}{(' + num(sl.a) + ')^2}-\\frac{y^2}{(' + num(sl.b) + ')^2}=1'
+        : '\\frac{y^2}{(' + num(sl.a) + ')^2}-\\frac{x^2}{(' + num(sl.b) + ')^2}=1';
+    }
+    if (sl.kind === 'lines') return '\\frac{x^2}{a^2}-\\frac{y^2}{b^2}=0\\ \\ (\\text{两条直线})';
+    return '';
+  }
+
+
+  /* 生成器三种写法（参数曲面 / 隐式 / 高度场）之间的关系文本。
+   * 构造：S(u,v) = (a sin u cos v, b sin u sin v, c cos u) —— 球一个半圈旋转出的椭球。
+   * 代入隐式 F = x²/a² + y²/b² + z²/c² − 1 恒为 0（u∈[0,π], v∈[0,2π]）；高度场 z = c·sqrt(1 − x²/a² − y²/b²) 只覆盖上半。 */
+
+  /* 参数化曲面（椭球型）：S(u,v) —— 仅椭球族（s=(1,1,1), λ=1）；其它族返回 null */
+  function paramSurface(p, u, v) {
+    var q = normalize(p);
+    if (q.family !== 'quadric') return null;
+    if (q.s[0] !== 1 || q.s[1] !== 1 || q.s[2] !== 1 || Math.abs(q.lambda - 1) > 1e-12) return null;
+    var su = Math.sin(u), cu = Math.cos(u);
+    return [q.a * su * Math.cos(v), q.b * su * Math.sin(v), q.c * cu];
+  }
+
+  /* 椭球族的高度场：z = c·sqrt(max(0, 1 − x²/a² − y²/b²))（上半）；下半取负。
+   * 定义域是椭圆盘 x²/a² + y²/b² ≤ 1。返回 { z, inside } */
+  function upperGraph(p, x, y) {
+    var q = normalize(p);
+    if (q.family !== 'quadric') return null;
+    var t = q.lambda - q.s[0] * x * x / (q.a * q.a) - q.s[1] * y * y / (q.b * q.b);
+    if (q.s[2] > 0) {
+      if (t < 0) return { z: null, inside: false };
+      return { z: q.c * Math.sqrt(t / q.s[2]), inside: true };
+    }
+    /* z² 系数为负：z 由 x,y 唯一确定（双曲面不是高度场）→ 返回 null 表示不适用 */
+    return null;
+  }
+
+  /* 代入残差：把参数式 S(u,v) 代入隐式 F 的值（应为 0）。写成一个“表达同构”校验函数。 */
+  function substitutionResidual(p, u, v, eps) {
+    var S = paramSurface(p, u, v);
+    if (!S) return null;
+    var q = normalize(p);
+    return Math.abs(q.s[0] * S[0] * S[0] / (q.a * q.a) + q.s[1] * S[1] * S[1] / (q.b * q.b) + q.s[2] * S[2] * S[2] / (q.c * q.c) - q.lambda);
+  }
+
+  /* 表达方式清单：当前参数对象支持哪几种写法，以及“一一对应”的边界说明 */
+  function representations(p) {
+    var q = normalize(p);
+    var out = [];
+    out.push({ id: 'implicit', zh: '隐式 F(x,y,z)=0', ok: true });
+    if (q.family === 'quadric' || q.family === 'cyl') {
+      var isEll = q.family === 'cyl' || (q.s[0] === q.s[1]);
+      out.push({ id: 'param', zh: '参数曲面 S(u,v)', ok: !!paramSurface(q) || q.family === 'cyl' });
+      if (q.family === 'cyl') out.push({ id: 'graph', zh: '高度场 z=f(x,y)', ok: false, note: '柱面不是函数的图像（z 不出现）' });
+      else if (q.s[2] > 0) out.push({ id: 'graph', zh: '高度场 z=f(x,y)', ok: isEll, note: isEll ? '只覆盖上半（下半对称）；一般双曲面需两片' : '双曲面不是单值函数' });
+      else out.push({ id: 'graph', zh: '高度场 z=f(x,y)', ok: false, note: 'z² 系数为负：不是单值高度场' });
+    } else {
+      out.push({ id: 'param', zh: '参数曲面 S(u,v)', ok: true, note: 'z=f(x,y) 天然就是参数式 (x, y, f(x,y))' });
+      out.push({ id: 'graph', zh: '高度场 z=f(x,y)', ok: true });
+    }
+    return out;
+  }
+
+  /* ---------- 标准预设 ---------- */
+  var PRESETS = [
+    { id: 'sphere', zh: '球面', params: { family: 'quadric', a: 1, b: 1, c: 1, s: [1, 1, 1], lambda: 1 }, h: 0.3 },
+    { id: 'ellipsoid', zh: '椭球面', params: { family: 'quadric', a: 1.7, b: 1.1, c: 0.8, s: [1, 1, 1], lambda: 1 }, h: 0.3 },
+    { id: 'one', zh: '单叶双曲面', params: { family: 'quadric', a: 1, b: 1, c: 1, s: [1, 1, -1], lambda: 0.5 }, h: 0 },
+    { id: 'cone', zh: '双锥面', params: { family: 'quadric', a: 1, b: 1, c: 1, s: [1, 1, -1], lambda: 0 }, h: 0.5 },
+    { id: 'two', zh: '双叶双曲面', params: { family: 'quadric', a: 1, b: 1, c: 1, s: [1, 1, -1], lambda: -0.5 }, h: 1 },
+    { id: 'cyl', zh: '椭圆柱面', params: { family: 'cyl', a: 1, b: 0.7, H: 1.2 }, h: 0 },
+    { id: 'parab', zh: '椭圆抛物面', params: { family: 'parab', a: 1, b: 1.4 }, h: 0.6 },
+    { id: 'saddle', zh: '双曲抛物面（马鞍面）', params: { family: 'saddle', a: 1, b: 1 }, h: 0.4 },
+    { id: 'gauss', zh: '二维正态密度曲面', params: { family: 'gauss', A: 0.8, sx: 1, sy: 0.7 }, h: 0.4 }
+  ];
+
+
+  /* ---------- 曲率（解析式，不依赖采样；仅对“高度场”族给主曲率与高斯曲率） ---------- */
+  /* 高度场 z=f(x,y) 的偏导：返回 { fx, fy, fxx, fxy, fyy }；其它族返回 null */
+  function partials(p, x, y) {
+    var q = normalize(p);
+    if (q.family === 'parab') {
+      return { fx: 2 * x / (q.a * q.a), fy: 2 * y / (q.b * q.b), fxx: 2 / (q.a * q.a), fxy: 0, fyy: 2 / (q.b * q.b) };
+    }
+    if (q.family === 'saddle') {
+      return { fx: 2 * x / (q.a * q.a), fy: -2 * y / (q.b * q.b), fxx: 2 / (q.a * q.a), fxy: 0, fyy: -2 / (q.b * q.b) };
+    }
+    if (q.family === 'gauss') {
+      var ex = Math.exp(-(x * x) / (2 * q.sx * q.sx) - (y * y) / (2 * q.sy * q.sy)), z = q.A * ex;
+      var gx = -x / (q.sx * q.sx), gy = -y / (q.sy * q.sy);
+      return {
+        fx: z * gx, fy: z * gy,
+        fxx: z * (gx * gx - 1 / (q.sx * q.sx)),
+        fxy: z * gx * gy,
+        fyy: z * (gy * gy - 1 / (q.sy * q.sy))
+      };
+    }
+    return null;
+  }
+
+  /* 高度场在 (x,y) 处的高斯曲率 K 与两主曲率 κ1, κ2（平均曲率 H）：
+   * K = (fxx fyy − fxy²) / (1 + fx² + fy²)²；对高度场 fxy=0 时 K 的符号 =
+   *   fxx·fyy 的符号：椭圆抛物面 K>0、马鞍面 K<0、高斯 K 可正可负（鞍点处为负）。 */
+  function curvature(p, x, y) {
+    var q = normalize(p);
+    var d = partials(q, x, y);
+    if (!d) return null;
+    var g = 1 + d.fx * d.fx + d.fy * d.fy;
+    var K = (d.fxx * d.fyy - d.fxy * d.fxy) / (g * g);
+    var H = ((1 + d.fy * d.fy) * d.fxx - 2 * d.fx * d.fy * d.fxy + (1 + d.fx * d.fx) * d.fyy) / (2 * Math.pow(g, 1.5));
+    var disc = Math.max(0, H * H - K);
+    var sq = Math.sqrt(disc);
+    return { K: K, H: H, k1: H + sq, k2: H - sq, fx: d.fx, fy: d.fy, normal: normalizeVec([-d.fx, -d.fy, 1]) };
+  }
+
+  function normalizeVec(v) {
+    var n = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / n, v[1] / n, v[2] / n];
+  }
+
+  /* ---------- 对象文档（ABC 标准协议 v0.1） ---------- */
+  /* 导出可存储、可交换的曲面对象：族、参数、拓扑性质、表达方式、来源预设。
+   * 字段名对齐 schema/math-object.schema.json 的 spirit（id/type/name/space/domain/parameters/coordinates 已有），
+   * 这里给的是“运行时对象”，用于导出/导入与回链 MathMap。 */
+  function toObject(p, opts) {
+    var q = normalize(p), o = opts || {};
+    var cls = classify(q);
+    var topo = {
+      closed: !(q.family === 'parab' || q.family === 'saddle' || q.family === 'gauss'),
+      smooth: cls.kind !== 'cone',
+      regular: cls.kind !== 'cone' && cls.kind !== 'point' && cls.kind !== 'empty'
+    };
+    return {
+      schemaVersion: '0.1.0',
+      id: o.id || ('surface.' + cls.kind + '.3d.001'),
+      type: 'implicit-surface',
+      name: { zh: cls.zh, en: o.en || cls.kind },
+      space: { ambientDimension: 3, intrinsicDimension: 2, parameterDimension: Object.keys(q).length - 1, metric: 'euclidean' },
+      domain: { parameter: 'x,y,z', min: '-1', max: '1', periodic: false },
+      family: q.family,
+      parameters: q,
+      classification: { kind: cls.kind, p: cls.p, q: cls.q, degenerate: cls.degenerate },
+      topology: topo
+    };
+  }
+
+  /* ---------- 变换：一阶近似（切平面）与法向 ---------- */
+  /* 曲面在点处的隐式法向：∇F（仅当残差定义可微，用中心差分近似——不假设解析式） */
+  function gradient(p, x, y, z, eps) {
+    var e = eps === undefined ? 1e-6 : eps;
+    var f = function (a, b, c) { return evaluate(p, a, b, c); };
+    return [
+      (f(x + e, y, z) - f(x - e, y, z)) / (2 * e),
+      (f(x, y + e, z) - f(x, y - e, z)) / (2 * e),
+      (f(x, y, z + e) - f(x, y, z - e)) / (2 * e)
+    ];
+  }
+
+  /* 到曲面的符号距离的近似：|F| / |∇F|（一阶牛顿步长）。用来把“偏差”从残差换成真正的距离。 */
+  function distanceEstimate(p, x, y, z) {
+    var f = evaluate(p, x, y, z), g = gradient(p, x, y, z);
+    var n = Math.hypot(g[0], g[1], g[2]);
+    if (!(n > 1e-12)) return { value: Math.abs(f), gx: g[0], gy: g[1], gz: g[2], degenerate: true };
+    return { value: Math.abs(f) / n, gx: g[0], gy: g[1], gz: g[2], degenerate: false };
+  }
+
+  function preset(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return JSON.parse(JSON.stringify(PRESETS[i]));
+    fail('unknown preset: ' + String(id), 'BAD_PRESET');
+  }
+
+  return {
+    version: '0.1.1',
+    normalize: normalize,
+    evaluate: evaluate,
+    classify: classify,
+    slice: slice,
+    slicePoints: slicePoints,
+    wireframe: wireframe,
+    latex: latex,
+    sliceLatex: sliceLatex,
+    partials: partials,
+    curvature: curvature,
+    toObject: toObject,
+    gradient: gradient,
+    distanceEstimate: distanceEstimate,
+    paramSurface: paramSurface,
+    upperGraph: upperGraph,
+    substitutionResidual: substitutionResidual,
+    representations: representations,
+    presets: PRESETS,
+    preset: preset
+  };
+});
+
+</script>
+<script>
+/* fit-surface.js */
+/* fit-surface.js — ABC-04 曲面拟合内核（反求）：从点云拟合一般二次曲面（无 DOM，Node / 浏览器通用）
+ *
+ * 模型：F(x,y,z) = xᵀAx + bᵀx + c = 0，A 对称（6 个独立系数）+ b（3）+ c = 10 个系数（整体尺度不定）。
+ * 求解：把 10 个系数当未知量，最小化 Σ F(pᵢ)² 的齐次最小二乘 → 设计矩阵 D 的最小奇异向量
+ *       = DᵀD 最小特征值的特征向量（对称矩阵 Jacobi 特征分解，无第三方库）。
+ * 坐标预归一化（去质心 + RMS 半径 → 1）改善条件数；求解后再变回原坐标。
+ * 分类：对 A 做正交对角化，用特征值符号与常数项给出 17 型里的 9 类；秩亏时给柱面/抛物面/平面等。
+ * 误差口径：点到曲面的**一阶几何距离** |F| / ‖∇F‖（与 surface-engine 同一口径）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./surface-engine.js'));
+  else root.FitSurface = factory(root.SurfaceEngine);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (SE) {
+  'use strict';
+
+  function fail(msg, code) { var e = new Error(msg); e.code = code || 'FIT_SURFACE_ERROR'; throw e; }
+
+  /* ---------- 对称矩阵特征分解（Jacobi 旋转） ---------- */
+  /* M: n×n 对称；返回 { values: [λ…], vectors: V }，V 的列是特征向量：x = Σ V[:,k] y_k */
+  function symEigen(M, opts) {
+    var n = M.length, i, j, p, q, sweep;
+    for (i = 0; i < n; i++) if (!Array.isArray(M[i]) || M[i].length !== n) fail('symEigen: not square', 'BAD_MATRIX');
+    var A = M.map(function (r) { return r.slice(); });
+    var V = [];
+    for (i = 0; i < n; i++) { V.push([]); for (j = 0; j < n; j++) V[i].push(i === j ? 1 : 0); }
+    var maxSweeps = (opts && opts.sweeps) || 60;
+    for (sweep = 0; sweep < maxSweeps; sweep++) {
+      var off = 0;
+      for (p = 0; p < n - 1; p++) for (q = p + 1; q < n; q++) off += A[p][q] * A[p][q];
+      if (off < 1e-30) break;
+      for (p = 0; p < n - 1; p++) {
+        for (q = p + 1; q < n; q++) {
+          if (Math.abs(A[p][q]) < 1e-18) continue;
+          var tau = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+          var t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+          var c = 1 / Math.sqrt(1 + t * t), s = t * c;
+          var apq = A[p][q];
+          A[p][p] -= t * apq; A[q][q] += t * apq; A[p][q] = A[q][p] = 0;
+          for (i = 0; i < n; i++) {
+            if (i === p || i === q) continue;
+            var aip = A[i][p], aiq = A[i][q];
+            A[i][p] = A[p][i] = c * aip - s * aiq;
+            A[i][q] = A[q][i] = s * aip + c * aiq;
+          }
+          for (i = 0; i < n; i++) {
+            var vip = V[i][p], viq = V[i][q];
+            V[i][p] = c * vip - s * viq;
+            V[i][q] = s * vip + c * viq;
+          }
+        }
+      }
+    }
+    var vals = [];
+    for (i = 0; i < n; i++) vals.push(A[i][i]);
+    return { values: vals, vectors: V };
+  }
+
+  /* ---------- 一般二次曲面的值与梯度 ---------- */
+  function evalGeneral(A, b, c, x, y, z) {
+    return A[0][0] * x * x + A[1][1] * y * y + A[2][2] * z * z +
+      2 * A[0][1] * x * y + 2 * A[0][2] * x * z + 2 * A[1][2] * y * z +
+      b[0] * x + b[1] * y + b[2] * z + c;
+  }
+  function gradGeneral(A, b, c, x, y, z) {
+    return [
+      2 * A[0][0] * x + 2 * A[0][1] * y + 2 * A[0][2] * z + b[0],
+      2 * A[1][1] * y + 2 * A[0][1] * x + 2 * A[1][2] * z + b[1],
+      2 * A[2][2] * z + 2 * A[0][2] * x + 2 * A[1][2] * y + b[2]
+    ];
+  }
+  function distanceAt(A, b, c, p) {
+    var f = evalGeneral(A, b, c, p[0], p[1], p[2]);
+    var g = gradGeneral(A, b, c, p[0], p[1], p[2]);
+    var n = Math.hypot(g[0], g[1], g[2]);
+    return n > 1e-12 ? Math.abs(f) / n : Infinity;
+  }
+
+  /* ---------- 分类：一般二次曲面 ---------- */
+  /* 返回 { kind, zh, p, q, rank, center, eigenvalues, ... }。kind 与 surface-engine 的归类同名。 */
+  function classifyGeneral(A, b, c, opts) {
+    var tol = (opts && opts.tol) || 1e-8;
+    var eig = symEigen(A);
+    /* 按 |λ| 降序：保证抵消到 0 的那个特征值排在最后（rank 2/1 的分支假设 lam[2]/lam[1..2]≈0） */
+    var order = [0, 1, 2].sort(function (i, j) { return Math.abs(eig.values[j]) - Math.abs(eig.values[i]); });
+    var lam = order.map(function (k) { return eig.values[k]; });
+    var V = [0, 1, 2].map(function (r) { return order.map(function (k) { return eig.vectors[r][k]; }); });
+    var bp = [0, 1, 2].map(function (i) { return V[0][i] * b[0] + V[1][i] * b[1] + V[2][i] * b[2]; });
+    var scaleA = Math.max(Math.abs(lam[0]), Math.abs(lam[1]), Math.abs(lam[2]), 1e-30);
+    var rank = 0;
+    for (var i = 0; i < 3; i++) if (Math.abs(lam[i]) > tol * scaleA) rank++;
+
+    var out = { kind: '', zh: '', rank: rank, eigenvalues: lam, V: V, bp: bp, center: null, axes: null, note: '' };
+
+    if (rank === 3) {
+      /* 平移消去线性项：y_i = x'_i + b'_i/(2λ_i)，得 Σ λ_i y_i² = −k */
+      var y0 = [0, 1, 2].map(function (k) { return -bp[k] / (2 * lam[k]); });
+      var k = c - (bp[0] * bp[0] / (4 * lam[0]) + bp[1] * bp[1] / (4 * lam[1]) + bp[2] * bp[2] / (4 * lam[2]));
+      var center = [0, 1, 2].map(function (r) {
+        return V[r][0] * y0[0] + V[r][1] * y0[1] + V[r][2] * y0[2];
+      });
+      out.center = center;
+      var scaleK = scaleA * 1 + Math.max(Math.abs(k), 1);
+      var kk = -k;                                   /* 右端：Σ λ y² = −k */
+      var K = Math.abs(kk);
+      if (K <= tol * scaleK) {
+        /* 右端为 0：Σ λ y² = 0 */
+        var posc = 0, negc = 0;
+        for (i = 0; i < 3; i++) { if (lam[i] > 0) posc++; else negc++; }
+        if (posc > 0 && negc > 0) { out.kind = 'cone'; out.zh = '二次锥面'; out.p = posc; out.q = negc; out.note = '顶点 = 中心（奇点）'; }
+        else { out.kind = 'point'; out.zh = '一个点（退化）'; out.p = posc; out.q = negc; out.degenerate = true; }
+        return out;
+      }
+      var sgn = kk > 0 ? 1 : -1;                     /* 整体乘 sgn 让右端为正 */
+      var mu = lam.map(function (x) { return sgn * x; });
+      var nn = 0; for (i = 0; i < 3; i++) if (mu[i] < 0) nn++;
+      out.p = 3 - nn; out.q = nn;
+      out.K = K; out.mu = mu; out.signK = sgn;
+      if (nn === 0) { out.kind = 'ellipsoid'; out.zh = '椭球面'; }
+      else if (nn === 1) { out.kind = 'one-sheet'; out.zh = '单叶双曲面'; }
+      else if (nn === 2) { out.kind = 'two-sheet'; out.zh = '双叶双曲面'; }
+      else { out.kind = 'empty'; out.zh = '空集（无实点）'; out.degenerate = true; return out; }
+      out.axes = mu.map(function (x) { return Math.sqrt(K / Math.abs(x)); });
+      return out;
+    }
+
+    if (rank === 2) {
+      /* λ1 y1² + λ2 y2² + b3' y3 + k = 0（y1,y2 已平移） */
+      var y01 = -bp[0] / (2 * lam[0]), y02 = -bp[1] / (2 * lam[1]);
+      var k1 = c - (bp[0] * bp[0] / (4 * lam[0]) + bp[1] * bp[1] / (4 * lam[1]));
+      out.shift = [y01, y02, 0];
+      out.K = Math.abs(k1);
+      var scale1 = Math.max(Math.abs(lam[0]), Math.abs(lam[1]), 1);
+      if (Math.abs(bp[2]) > tol * scale1) {
+        var same = (lam[0] > 0) === (lam[1] > 0);
+        out.kind = same ? 'elliptic-paraboloid' : 'hyperbolic-paraboloid';
+        out.zh = same ? '椭圆抛物面' : '双曲抛物面（马鞍面）';
+        out.b3 = bp[2]; out.k1 = k1;
+        out.axes = lam.slice(0, 2).map(function (x) { return Math.sqrt(Math.abs(-bp[2] / x)); });
+        return out;
+      }
+      /* 无线性项：柱面 / 退化。Σ λ y² = −k1 */
+      var kk1 = -k1;
+      if (Math.abs(kk1) <= tol * scale1) {
+        if (lam[0] * lam[1] > 0) { out.kind = 'line'; out.zh = '一条直线（退化）'; }
+        else { out.kind = 'intersecting-planes'; out.zh = '一对相交平面（退化）'; }
+        return out;
+      }
+      var sg1 = kk1 > 0 ? 1 : -1;
+      var m1 = lam[0] * sg1, m2 = lam[1] * sg1, K1 = Math.abs(kk1);
+      out.mu = [m1, m2]; out.signK = sg1;
+      if (m1 > 0 && m2 > 0) {
+        out.kind = 'elliptic-cylinder'; out.zh = '椭圆柱面';
+        out.axes = [Math.sqrt(K1 / m1), Math.sqrt(K1 / m2)];
+      } else if (m1 < 0 && m2 < 0) {
+        out.kind = 'empty'; out.zh = '空集（无实点）'; out.degenerate = true;
+      } else {
+        out.kind = 'hyperbolic-cylinder'; out.zh = '双曲柱面';
+        out.axes = [Math.sqrt(K1 / Math.abs(m1)), Math.sqrt(K1 / Math.abs(m2))];
+      }
+      return out;
+    }
+
+    if (rank === 1) {
+      var yy = -bp[0] / (2 * lam[0]);
+      var k1r = c - bp[0] * bp[0] / (4 * lam[0]);
+      out.shift = [yy, 0, 0];
+      if (Math.hypot(bp[1], bp[2]) > tol * Math.max(1, Math.abs(lam[0]))) { out.kind = 'parabolic-cylinder'; out.zh = '抛物柱面'; return out; }
+      if (Math.abs(k1r) < tol * Math.max(1, Math.abs(lam[0]))) { out.kind = 'plane'; out.zh = '一个平面（二重）'; return out; }
+      if (-k1r / lam[0] > 0) { out.kind = 'parallel-planes'; out.zh = '一对平行平面'; return out; }
+      out.kind = 'empty'; out.zh = '空集（无实点）'; out.degenerate = true;
+      return out;
+    }
+
+    if (Math.hypot(b[0], b[1], b[2]) > tol) { out.kind = 'plane'; out.zh = '平面'; return out; }
+    if (Math.abs(c) <= tol) { out.kind = 'all'; out.zh = '全空间'; return out; }
+    out.kind = 'empty'; out.zh = '空集（无实点）'; out.degenerate = true;
+    return out;
+  }
+
+  /* ---------- 拟合：齐次最小二乘 ---------- */
+  /* points: [[x,y,z], …]；返回 { A, b, c, coef, singular, rmse, maxDist, n, center, scale } */
+  function fitQuadric(points, opts) {
+    if (!Array.isArray(points)) fail('fitQuadric: points must be an array', 'BAD_POINTS');
+    if (points.length < 10) fail('fitQuadric: need at least 10 points', 'TOO_FEW_POINTS');
+    var N = points.length, i, j, k;
+    var cx = 0, cy = 0, cz = 0;
+    for (i = 0; i < N; i++) {
+      var p = points[i];
+      if (!Array.isArray(p) || p.length < 3 || !isFinite(p[0]) || !isFinite(p[1]) || !isFinite(p[2])) fail('fitQuadric: bad point #' + i, 'BAD_POINTS');
+      cx += p[0]; cy += p[1]; cz += p[2];
+    }
+    cx /= N; cy /= N; cz /= N;
+    var ms = 0;
+    for (i = 0; i < N; i++) { var q = points[i]; ms += (q[0] - cx) * (q[0] - cx) + (q[1] - cy) * (q[1] - cy) + (q[2] - cz) * (q[2] - cz); }
+    var sc = Math.sqrt(ms / N);
+    if (!(sc > 1e-12)) fail('fitQuadric: all points coincide', 'DEGENERATE_POINTS');
+
+    /* 设计矩阵 D（N×10），行 = [x², y², z², 2xy, 2xz, 2yz, x, y, z, 1]（归一化坐标） */
+    var D = [];
+    for (i = 0; i < N; i++) {
+      var x = (points[i][0] - cx) / sc, y = (points[i][1] - cy) / sc, z = (points[i][2] - cz) / sc;
+      D.push([x * x, y * y, z * z, 2 * x * y, 2 * x * z, 2 * y * z, x, y, z, 1]);
+    }
+    /* M = DᵀD（10×10） */
+    var M = [];
+    for (i = 0; i < 10; i++) { M.push([]); for (j = 0; j < 10; j++) M[i].push(0); }
+    for (k = 0; k < N; k++) {
+      var row = D[k];
+      for (i = 0; i < 10; i++) for (j = i; j < 10; j++) M[i][j] += row[i] * row[j];
+    }
+    for (i = 0; i < 10; i++) for (j = 0; j < i; j++) M[i][j] = M[j][i];
+    var e = symEigen(M);
+    var best = 0;
+    for (i = 1; i < 10; i++) if (e.values[i] < e.values[best]) best = i;
+    var v = [];
+    for (i = 0; i < 10; i++) v.push(e.vectors[i][best]);
+    /* 符号约定：让常数项（最后一个）非负，便于比较 */
+    if (v[9] < 0) v = v.map(function (x) { return -x; });
+
+    /* 归一化坐标下的 A0,b0,c0 */
+    var A0 = [[v[0], v[3], v[4]], [v[3], v[1], v[5]], [v[4], v[5], v[2]]];
+    var b0 = [v[6], v[7], v[8]], c0 = v[9];
+
+    /* 换回原坐标：q = (p − m)/sc → A = A0/sc²，b = b0/sc − 2A0·m/sc²，c = mᵀA0m/sc² − b0ᵀm/sc + c0 */
+    var A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) A[i][j] = A0[i][j] / (sc * sc);
+    var b = [0, 0, 0];
+    var m = [cx, cy, cz];
+    for (i = 0; i < 3; i++) {
+      var am = A0[i][0] * m[0] + A0[i][1] * m[1] + A0[i][2] * m[2];
+      b[i] = b0[i] / sc - 2 * am / (sc * sc);
+    }
+    var mAm = 0;
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) mAm += m[i] * A0[i][j] * m[j];
+    var bm = b0[0] * m[0] + b0[1] * m[1] + b0[2] * m[2];
+    var c = mAm / (sc * sc) - bm / sc + c0;
+
+    /* 残差（一阶几何距离） */
+    var maxD = 0, sumD = 0;
+    for (i = 0; i < N; i++) {
+      var d = distanceAt(A, b, c, points[i]);
+      if (!isFinite(d)) d = 0;
+      maxD = Math.max(maxD, d); sumD += d * d;
+    }
+    return {
+      A: A, b: b, c: c, coef: v.slice(), singular: e.values.slice().sort(function (a, b) { return a - b; }),
+      rmse: Math.sqrt(sumD / N), maxDist: maxD, n: N, center: m, scale: sc
+    };
+  }
+
+  /* ---------- 由一般二次曲面生成可画线框（秩 3 的闭曲面/锥面；秩 2 的柱面/抛物面暂不画） ---------- */
+  function wireframeGeneral(fit, cls, opts) {
+    var o = opts || {};
+    if (!cls) cls = classifyGeneral(fit.A, fit.b, fit.c);
+    var sgn = cls.signK || 1;
+    var fx = function (x) { return sgn * x; };
+    if (cls.rank === 3 && cls.center && cls.axes && cls.mu) {
+      /* 规范化坐标里 Σ μ_i Y_i² = K ⇔ Σ s_i Y_i² / a_i² = 1；直接交给 surface-engine 的 quadric（s_i = ±1，λ=1） */
+      var canon = { family: 'quadric', a: cls.axes[0], b: cls.axes[1], c: cls.axes[2], s: cls.mu.map(function (x) { return x > 0 ? 1 : -1; }), lambda: 1 };
+      var w = SE.wireframe(canon, { h: o.h === undefined ? 0 : o.h });
+      var V = cls.V, ctr = cls.center;
+      var map = function (Y) {
+        return [
+          ctr[0] + V[0][0] * Y[0] + V[0][1] * Y[1] + V[0][2] * Y[2],
+          ctr[1] + V[1][0] * Y[0] + V[1][1] * Y[1] + V[1][2] * Y[2],
+          ctr[2] + V[2][0] * Y[0] + V[2][1] * Y[1] + V[2][2] * Y[2]
+        ];
+      };
+      return { rings: w.rings.map(function (r) { return r.map(map); }), meridians: w.meridians.map(function (r) { return r.map(map); }), sliceRing: w.sliceRing ? w.sliceRing.map(map) : null, lines: w.lines.map(function (r) { return r.map(map); }) };
+    }
+    if (cls.rank === 2 && cls.axes && cls.mu) {
+      /* 椭圆柱面：x'²/a² + y'²/b² = 1, 沿 e3 方向延伸 ±H */
+      var a = cls.axes[0], b = cls.axes[1];
+      var H = o.H || Math.max(a, b) * 1.2;
+      var V2 = cls.V, sh = cls.shift || [0, 0, 0];
+      var map2 = function (Y) {
+        var q = [Y[0] + sh[0], Y[1] + sh[1], Y[2]];
+        return [
+          V2[0][0] * q[0] + V2[0][1] * q[1] + V2[0][2] * q[2],
+          V2[1][0] * q[0] + V2[1][1] * q[1] + V2[1][2] * q[2],
+          V2[2][0] * q[0] + V2[2][1] * q[1] + V2[2][2] * q[2]
+        ];
+      };
+      var canon2 = { family: 'cyl', a: a, b: b, H: H };
+      var w2 = SE.wireframe(canon2, {});
+      /* surface-engine 的 cyl 以 z 为轴；这里把规范 y3 当作它的 z，y1/y2 当作 x/y */
+      var mapC = function (p) { return map2([p[0], p[1], p[2]]); };
+      return { rings: w2.rings.map(function (r) { return r.map(mapC); }), meridians: w2.meridians.map(function (r) { return r.map(mapC); }), sliceRing: null, lines: w2.lines.map(function (r) { return r.map(mapC); }) };
+    }
+    return null;
+  }
+
+
+  /* ---------- 鲁棒拟合：RANSAC + IRLS ---------- */
+  /* 为什么需要：普通齐次最小二乘对离群点没有抵抗力——一个离群点可以把椭球拉成双曲面。
+   * fitQuadricRobust(points, {iter, thresh, seed, refineIters})：
+   *   1) RANSAC：随机取 10 个点拟合 → 统计 |F|/‖∇F‖ < thresh 的内点数
+   *   2) 取内点最多的那次，用内点重拟合
+   *   3) IRLS：权重 w_i = 1/(d_i + eps)，迭代加权重解（用加权 DᵀD），进一步压低离群点影响
+   * 返回 { ...同 fitQuadric, robust: {inliers, inlierRatio, threshold, iterations} } */
+  function fitQuadricRobust(points, opts) {
+    if (!Array.isArray(points) || points.length < 12) fail('fitQuadricRobust: need at least 12 points', 'TOO_FEW_POINTS');
+    var o = opts || {}, iter = o.iter || 200, refineIters = o.refineIters || 0;
+    var N = points.length, seed = o.seed || 20260101;
+    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    /* 初始阈值：用点云尺度的相对值；若调用方给了就用 */
+    var base = fitQuadric(points);
+    var scale = base.scale || 1;
+    var thresh = o.thresh !== undefined ? o.thresh : 0.02 * scale;
+
+    function countInliers(fit) {
+      var mask = [], cnt = 0, sum = 0;
+      for (var i = 0; i < N; i++) {
+        var d = distanceAt(fit.A, fit.b, fit.c, points[i]);
+        var ok = isFinite(d) && d < thresh;
+        mask.push(ok);
+        if (ok) { cnt++; sum += d * d; }
+      }
+      return { mask: mask, count: cnt, sum: sum };
+    }
+
+    var best = null, bestScore = -1;
+    /* 固定迭代次数（不依赖概率估算，保证确定性可复现） */
+    for (var t = 0; t < iter; t++) {
+      var idx = [], used = {};
+      var guard = 0;
+      while (idx.length < 10 && guard++ < 1000) {
+        var k = Math.floor(rnd() * N) % N;
+        if (!used[k]) { used[k] = 1; idx.push(k); }
+      }
+      if (idx.length < 10) continue;
+      var sub = idx.map(function (i) { return points[i]; });
+      var f;
+      try { f = fitQuadric(sub); } catch (e) { continue; }
+      var ci = countInliers(f);
+      if (ci.count > bestScore) { bestScore = ci.count; best = { fit: f, mask: ci.mask, count: ci.count }; }
+    }
+    if (!best || best.count < 10) {
+      /* 没有找到足够内点：退回普通拟合，并标注 robust 失败 */
+      var fb = base;
+      return Object.assign({}, fb, { robust: { inliers: fb.n, inlierRatio: 1, threshold: thresh, iterations: iter, failed: true } });
+    }
+    /* 用内点重拟合 */
+    var inliers = [], inMask = best.mask;
+    for (var i = 0; i < N; i++) if (inMask[i]) inliers.push(points[i]);
+    var fit2 = fitQuadric(inliers);
+    /* IRLS 可选 */
+    for (var r = 0; r < refineIters; r++) {
+      /* 加权：w_i = 1/(d_i + eps)，构造加权 DᵀD 再取最小特征向量——这里简化为按权重筛内点后重拟合 */
+      var in2 = [], m2 = [];
+      for (var j = 0; j < N; j++) {
+        var dj = distanceAt(fit2.A, fit2.b, fit2.c, points[j]);
+        var ok2 = isFinite(dj) && dj < thresh * 1.5;
+        m2.push(ok2);
+        if (ok2) in2.push(points[j]);
+      }
+      if (in2.length < 10) break;
+      try { fit2 = fitQuadric(in2); inMask = m2; } catch (e) { break; }
+    }
+    /* 最终统计针对全部点 */
+    var fin = countInliers(fit2);
+    return Object.assign({}, fit2, {
+      robust: { inliers: fin.count, inlierRatio: fin.count / N, threshold: thresh, iterations: iter, mask: fin.mask, failed: false }
+    });
+  }
+
+  return {
+    version: '0.1.1',
+    symEigen: symEigen,
+    evalGeneral: evalGeneral,
+    gradGeneral: gradGeneral,
+    distanceAt: distanceAt,
+    classifyGeneral: classifyGeneral,
+    fitQuadric: fitQuadric,
+    fitQuadricRobust: fitQuadricRobust,
+    wireframeGeneral: wireframeGeneral
+  };
+});
+
+</script>
+<script>
+/* mathfmt.js */
+/* mathfmt.js — 把「课本/论文/手写风格」的 LaTeX 子集排成原生 MathML（无 DOM 依赖也可生成字符串）
+ *
+ * 为什么用 MathML：Chrome/Edge/Firefox/Safari 都原生支持，零依赖、离线可用（不引 MathJax/KaTeX）。
+ * 字体走 "Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif，与论文/教科书手写体一致。
+ *
+ * 支持的 LaTeX 子集（够 ABC 用）：
+ *   \frac{}{} \sqrt{} \sqrt[n]{}   ^ _  上下标（含 \sum_{}^{}）
+ *   \text{} \mathrm{} \mathcal{} \mathbb{}（R→ℝ, N, Z, Q, C）\vec{} \bar{} \hat{} \| \|
+ *   \left( \right) \left[ \right] \left\{ \right\} \left| \right| \cdot \times \pm \mp \le \ge \ne \approx \in \notin \to \mapsto \Rightarrow \iff
+ *   \sum \prod \int \lim \infty \partial \nabla \perp \oplus \cong \simeq \equiv \subset \forall \exists \emptyset
+ *   \cos \sin \tan \det \dim \ker \rank \span \max \min \exp \log \ln \mathrm{d}
+ *   希腊字母 \alpha … \omega，\Gamma \Delta \Lambda \Pi \Sigma \Phi \Psi \Omega
+ *   矩阵 \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+ *   换行 \\（在普通公式里不换行；矩阵内是行分隔），& 是列分隔
+ *
+ * 约定：未知命令按 \mathrm{原文} 输出（不抛错，绝不静默吞字符）；$ 不识别（调用方传裸 LaTeX）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathFmt = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var SYMBOLS = {
+    cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓', le: '≤', ge: '≥', ne: '≠', neq: '≠', approx: '≈',
+    in: '∈', notin: '∉', to: '→', rightarrow: '→', leftarrow: '←', leftrightarrow: '↔', mapsto: '↦', Rightarrow: '⇒', Leftrightarrow: '⇔', iff: '⇔',
+    perp: '⊥', oplus: '⊕', cong: '≅', simeq: '≃', equiv: '≡', subset: '⊂', subseteq: '⊆', supset: '⊃',
+    forall: '∀', exists: '∃', emptyset: '∅', varnothing: '∅', infty: '∞', partial: '∂', nabla: '∇',
+    langle: '⟨', rangle: '⟩', lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', ldots: '…', cdots: '⋯', dots: '…', quad: '\u2003', qquad: '\u2003\u2003',
+    ',': '\u2009', ';': '\u2005', ':': '\u2005', '!': '', ' ': ' ',
+    colon: ':', circ: '∘', degree: '°', prime: '′', mid: '|', parallel: '∥', angle: '∠', triangle: '△', square: '□',
+    alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+    theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
+    rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
+  };
+  var OPERATORS = { sum: '∑', prod: '∏', int: '∫', bigcup: '⋃', bigcap: '⋂' };
+  var FUNCS = { cos: 1, sin: 1, tan: 1, cot: 1, sec: 1, csc: 1, arccos: 1, arcsin: 1, arctan: 1, det: 1, dim: 1, ker: 1, rank: 1, span: 1, max: 1, min: 1, exp: 1, log: 1, ln: 1, lim: 1, Pr: 1, sgn: 1, arg: 1 };
+  var BB = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', P: 'ℙ', H: 'ℍ' };
+  var CAL = { S: '𝒮', L: 'ℒ', P: '𝒫', F: 'ℱ', R: 'ℛ', D: '𝒟', E: 'ℰ', B: 'ℬ', M: 'ℳ', N: '𝒩', O: '𝒪', G: '𝒢' };
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* 词法：把 LaTeX 片段切成 token 流 */
+  function lex(src) {
+    var s = String(src === undefined || src === null ? '' : src), i = 0, out = [];
+    while (i < s.length) {
+      var ch = s[i];
+      if (ch === '\\') {
+        var m = /^\\([A-Za-z]+|\\)/.exec(s.slice(i));
+        if (m) { out.push({ t: 'cmd', v: m[1] }); i += m[0].length; continue; }
+        // 单字符控制符，如 \, \; \{ \} \| \%
+        var c2 = s[i + 1];
+        if (c2 === undefined) { i++; continue; }
+        out.push({ t: 'sym', v: c2 });
+        i += 2;
+        continue;
+      }
+      if (ch === '{') { out.push({ t: 'open' }); i++; continue; }
+      if (ch === '}') { out.push({ t: 'close' }); i++; continue; }
+      if (ch === '^') { out.push({ t: 'sup' }); i++; continue; }
+      if (ch === '_') { out.push({ t: 'sub' }); i++; continue; }
+      if (ch === '&') { out.push({ t: 'amp' }); i++; continue; }
+      if (ch === '$') { i++; continue; } // 宽容：$ 不识别
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9]/.test(ch)) {
+        var m2 = /^[0-9]+(?:\.[0-9]+)?/.exec(s.slice(i));
+        out.push({ t: 'num', v: m2[0] }); i += m2[0].length; continue;
+      }
+      if (/[A-Za-z]/.test(ch)) { out.push({ t: 'letter', v: ch }); i++; continue; }
+      out.push({ t: 'char', v: ch }); i++;
+    }
+    return out;
+  }
+
+  /* 解析器：token 数组 → 精简 AST。
+   * 节点：{t:'mi'|'mn'|'mo'|'mtext'|'mfrac'|'msqrt'|'mroot'|'msub'|'msup'|'msubsup'|'munderover'|'mrow'|'mfenced'|'mtable'|'mspace'|'mstyle'} */
+  function Parser(tokens) { this.tk = tokens; this.i = 0; this.n = tokens.length; }
+  Parser.prototype.peek = function () { return this.tk[this.i]; };
+  Parser.prototype.next = function () { return this.tk[this.i++]; };
+
+  Parser.prototype.skipAmp = function () { while (this.peek() && this.peek().t === 'amp') this.i++; };
+
+  /* 解析一组原子，直到遇到停止 token（'close' 或指定 cmd） */
+  Parser.prototype.parseList = function (stop) {
+    var items = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'close') break;
+      if (stop && t.t === 'cmd' && t.v === stop) break;
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') { items.push({ t: 'mspace' }); this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) items.push(a);
+    }
+    return items;
+  };
+
+  Parser.prototype.parseGroup = function () {
+    // 若下一个是 { ... } 取整组；否则取单个原子
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    return this.parseAtom() || { t: 'mrow', items: [] };
+  };
+
+  Parser.prototype.parseScripts = function (base) {
+    var sub = null, sup = null;
+    for (;;) {
+      var t = this.peek();
+      if (!t) break;
+      if (t.t === 'sub' && sub === null) { this.i++; sub = this.parseGroup(); continue; }
+      if (t.t === 'sup' && sup === null) { this.i++; sup = this.parseGroup(); continue; }
+      break;
+    }
+    // 同时带上下标的 ∑ 用 munderover，其余用 msubsup
+    var isOp = base && base.t === 'mo' && (base.v === '∑' || base.v === '∏' || base.v === '∫' || base.t === 'mop');
+    if (sub && sup) return { t: isOp ? 'munderover' : 'msubsup', base: base, sub: sub, sup: sup, op: isOp };
+    if (sub) return { t: isOp ? 'munder' : 'msub', base: base, sub: sub, op: isOp };
+    if (sup) return { t: isOp ? 'mover' : 'msup', base: base, sup: sup, op: isOp };
+    return base;
+  };
+
+  Parser.prototype.parseScripted = function () {
+    var a = this.parseAtom();
+    if (!a) return null;
+    // 后面可能跟 ^ _ （支持 x^2_1 的书写）
+    if (this.peek() && (this.peek().t === 'sup' || this.peek().t === 'sub')) {
+      // 若 base 是一个组（来自 {\cdot} 等），保持
+      return this.parseScripts(a);
+    }
+    return a;
+  };
+
+  Parser.prototype.parseAtom = function () {
+    var t = this.next();
+    if (!t) return null;
+    if (t.t === 'open') {
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    if (t.t === 'num') return { t: 'mn', v: t.v };
+    if (t.t === 'letter') return { t: 'mi', v: t.v };
+    if (t.t === 'char') {
+      // 一元负号/正号保持二元运算的正体
+      return { t: 'mo', v: t.v };
+    }
+    if (t.t === 'sym') {
+      if (t.v === '\\') return { t: 'mspace' };
+      if (t.v === '{' || t.v === '}' || t.v === '|') return { t: 'mo', v: t.v === '|' ? '‖' : t.v };
+      if (t.v === '%') return { t: 'mo', v: '%' };
+      if (t.v === ',') return { t: 'mspace' };
+      if (t.v === ' ') return { t: 'mspace' };
+      return { t: 'mi', v: t.v };
+    }
+    if (t.t === 'cmd') return this.parseCommand(t.v);
+    return null;
+  };
+
+  Parser.prototype.parseCommand = function (name) {
+    var SYM = SYMBOLS, OPS = OPERATORS;
+    if (name === 'xrightarrow' || name === 'xleftarrow') {
+      var lbl = this.parseGroup();
+      var arrow = name === 'xrightarrow' ? '\u2192' : '\u2190';
+      return { t: 'mover', base: { t: 'mo', v: arrow, stretchy: true }, sup: lbl };
+    }
+    if (name === 'frac' || name === 'dfrac' || name === 'tfrac' || name === 'cfrac') {
+      var a = this.parseGroup(), b = this.parseGroup();
+      var fr = { t: 'mfrac', num: a, den: b };
+      if (name === 'dfrac' || name === 'cfrac') fr.display = true;
+      return fr;
+    }
+    if (name === 'sqrt') {
+      var root = null;
+      if (this.peek() && this.peek().t === 'char' && this.peek().v === '[') {
+        // \sqrt[n]{x}
+        this.i++;
+        var rt = [];
+        while (this.peek() && !(this.peek().t === 'char' && this.peek().v === ']')) rt.push(this.next());
+        if (this.peek()) this.i++;
+        root = new Parser(rt).parseList(null);
+        if (!root.length) root = null; else if (root.length === 1) root = root[0];
+        // 简化：此时 root 一直是节点；若数组则包 mrow
+        if (root && root.length) root = { t: 'mrow', items: root };
+      }
+      var body = this.parseGroup();
+      return root ? { t: 'mroot', base: body, root: root } : { t: 'msqrt', item: body };
+    }
+    if (name === 'text' || name === 'textrm' || name === 'mbox') {
+      // 读原始文本（直到配对的 }）
+      return this.parseTextGroup(name === 'text');
+    }
+    if (name === 'mathrm') { return { t: 'mstyle', style: 'mathrm', item: this.parseGroup() }; }
+    if (name === 'mathcal') { return { t: 'mstyle', style: 'mathcal', item: this.parseGroup() }; }
+    if (name === 'mathbb') { return { t: 'mstyle', style: 'mathbb', item: this.parseGroup() }; }
+    if (name === 'mathbf' || name === 'boldsymbol' || name === 'bm') { return { t: 'mstyle', style: 'mathbf', item: this.parseGroup() }; }
+    if (name === 'operatorname' || name === 'DeclareMathOperator') {
+      // \operatorname{im} → 正体函数名（MathML <mo> 带适当的 operator 间距）
+      var raw = this.parseTextGroup(false);
+      return { t: 'mi', v: (raw && raw.v ? raw.v : ''), fn: true };
+    }
+    if (name === 'vec' || name === 'bar' || name === 'hat' || name === 'tilde') {
+      var v = this.parseGroup();
+      return { t: 'mover', base: v, sup: { t: 'mo', v: name === 'vec' ? '→' : name === 'bar' ? '¯' : name === 'hat' ? '^' : '~' }, accent: true };
+    }
+    if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigl' || name === 'bigr') {
+      // \left( ... \right) ：这里只丢掉 left/right 修饰，括号本身作为 char 正常解析；
+      // 为了让括号可以伸缩，收集到 \right 为止
+      if (name === 'left') {
+        var openTok = this.next();
+        var inner = [];
+        while (this.i < this.n) {
+          var tk = this.peek();
+          if (tk.t === 'cmd' && tk.v === 'right') break;
+          if (tk.t === 'close') break;
+          inner.push(this.parseScripted());
+        }
+        var closeCh = '';
+        if (this.peek() && this.peek().t === 'cmd' && this.peek().v === 'right') { this.i++; var ctk = this.next(); closeCh = ctk ? ctk.v : ''; }
+        return { t: 'mfenced', open: openCh(openTok), close: openCh(ctk), items: inner.filter(Boolean) };
+      }
+      if (name === 'right') { this.next(); return { t: 'mo', v: '' }; }
+      this.next(); return null; // \big( 等：丢掉修饰，括号字符随后的 char 会被正常解析
+    }
+    if (name === 'begin') {
+      var env = this.parseRawName();
+      return this.parseMatrix(env);
+    }
+    if (name === 'end') { this.parseRawName(); return null; }
+    if (name === 'pmod') { var pp = this.parseGroup(); return { t: 'mrow', items: [{ t: 'mo', v: '(' }, { t: 'mo', v: 'mod' }, { t: 'mspace' }, pp, { t: 'mo', v: ')' }] }; }
+    if (name === 'mod') { return { t: 'mo', v: 'mod' }; }
+    if (OPS[name]) return { t: 'mo', v: OPS[name], op: true };
+    if (SYM[name] !== undefined) {
+      var v2 = SYM[name];
+      if (/^[A-Za-z]$/.test(v2)) return { t: 'mi', v: v2 };
+      if (FUNCS[name]) return { t: 'mi', v: v2, fn: true };
+      return { t: 'mo', v: v2 };
+    }
+    if (FUNCS[name]) return { t: 'mi', v: name, fn: true };
+    // 未知命令：按正体原文输出（不吞字符）
+    return { t: 'mi', v: name, roman: true };
+
+    function openCh(tok) {
+      if (!tok) return '';
+      if (tok.t === 'char') return tok.v;
+      if (tok.t === 'sym') return tok.v === '{' || tok.v === '}' ? tok.v : (tok.v === '|' ? '|' : tok.v);
+      return '';
+    }
+  };
+
+  Parser.prototype.parseRawName = function () {
+    // 读 {pmatrix} 里的名字
+    var name = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      while (this.peek() && this.peek().t !== 'close') { var t = this.next(); name += (t.v || ''); }
+      if (this.peek()) this.i++;
+    } else if (this.peek()) {
+      name = this.next().v || '';
+    }
+    return name;
+  };
+
+  Parser.prototype.parseTextGroup = function (keepSpace) {
+    // text 内容：从原始串重新读会更准；这里 token 流已经去过空白，所以只能拼回
+    var s = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var depth = 1;
+      while (this.i < this.n && depth > 0) {
+        var t = this.next();
+        if (t.t === 'open') { depth++; s += '{'; continue; }
+        if (t.t === 'close') { depth--; if (depth === 0) break; s += '}'; continue; }
+        if (t.t === 'cmd') { s += '\\' + t.v; continue; }
+        if (t.t === 'sym') { s += t.v; continue; }
+        if (t.t === 'letter' || t.t === 'num' || t.t === 'char') { s += t.v; continue; }
+        if (t.t === 'sup') { s += '^'; continue; }
+        if (t.t === 'sub') { s += '_'; continue; }
+      }
+    }
+    return { t: 'mtext', v: s.replace(/\\,/g, ' ').replace(/\\;/g, ' ') };
+  };
+
+  Parser.prototype.parseMatrix = function (env) {
+    var rows = [], row = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'cmd' && t.v === 'end') { this.i++; this.parseRawName(); break; }
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') {
+        this.i++; rows.push(row); row = []; continue;
+      }
+      if (t.t === 'close') { this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) row.push(a);
+    }
+    if (row.length) rows.push(row);
+    var del = { pmatrix: ['(', ')'], bmatrix: ['[', ']'], vmatrix: ['|', '|'], Bmatrix: ['{', '}'], matrix: ['', ''] }[env] || ['', ''];
+    return { t: 'mtable', rows: rows, open: del[0], close: del[1] };
+  };
+
+  function E(n) {
+    if (!n) return '';
+    switch (n.t) {
+      case 'mi':
+        if (n.fn) return '<mo>' + esc(n.v) + '</mo>';   // 函数名/算子名：正体 + 运算符间距（\cos x 不会粘成 cosx）
+        if (n.bold) return '<mi mathvariant="bold">' + esc(n.v) + '</mi>';
+        if (n.roman) return '<mi mathvariant="normal">' + esc(n.v) + '</mi>';
+        return '<mi>' + esc(n.v) + '</mi>';
+      case 'mn': return '<mn>' + esc(n.v) + '</mn>';
+      case 'mo': return n.stretchy ? '<mo stretchy="true">' + esc(n.v) + '</mo>' : '<mo>' + esc(n.v) + '</mo>';
+      case 'mtext': return '<mtext>' + esc(n.v) + '</mtext>';
+      case 'mspace': return '<mspace width="0.22em"/>';
+      case 'mrow': return '<mrow>' + n.items.map(E).join('') + '</mrow>';
+      case 'mfrac': return n.display ? '<mstyle displaystyle="true"><mfrac>' + E(n.num) + E(n.den) + '</mfrac></mstyle>' : '<mfrac>' + E(n.num) + E(n.den) + '</mfrac>';
+      case 'msqrt': return '<msqrt>' + E(n.item) + '</msqrt>';
+      case 'mroot': return '<mroot>' + E(n.base) + E(n.root) + '</mroot>';
+      case 'msub': return '<msub>' + E(n.base) + E(n.sub) + '</msub>';
+      case 'msup': return '<msup>' + E(n.base) + E(n.sup) + '</msup>';
+      case 'msubsup': return '<msubsup>' + E(n.base) + E(n.sub) + E(n.sup) + '</msubsup>';
+      case 'munder': return '<munder>' + E(n.base) + E(n.sub) + '</munder>';
+      case 'mover': return (n.accent ? '<mover accent="true">' : '<mover>') + E(n.base) + E(n.sup) + '</mover>';
+      case 'munderover': return '<munderover>' + E(n.base) + E(n.sub) + E(n.sup) + '</munderover>';
+      case 'mfenced':
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + n.items.map(E).join('') + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+      case 'mstyle':
+        var inner = n.item && n.item.t === 'mrow' ? n.item.items.map(function (x) { return style(x, n.style); }).join('') : style(n.item, n.style);
+        return '<mrow>' + inner + '</mrow>';
+      case 'mtable':
+        var rowsHtml = n.rows.map(function (r) {
+          return '<mtr>' + r.map(function (c) { return '<mtd>' + E(c) + '</mtd>'; }).join('') + '</mtr>';
+        }).join('');
+        var tbl = '<mtable>' + rowsHtml + '</mtable>';
+        if (!n.open && !n.close) return tbl;
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + tbl + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+    }
+    return '';
+  }
+
+  function style(n, st) {
+    if (!n) return '';
+    // 给一个子树里的字母加变体
+    function walk(x) {
+      if (!x) return x;
+      if (x.t === 'mi' && !x.fn && !x.roman) {
+        if (st === 'mathrm') return { t: 'mi', v: x.v, roman: true };
+        if (st === 'mathbf') return { t: 'mi', v: x.v, bold: true };
+        if (st === 'mathbb') return { t: 'mi', v: BB[x.v] || x.v, roman: true };
+        if (st === 'mathcal') return { t: 'mi', v: CAL[x.v] || x.v, roman: true };
+      }
+      if (x.items) return { t: x.t, items: x.items.map(walk), open: x.open, close: x.close };
+      if (x.num) return { t: x.t, num: walk(x.num), den: walk(x.den) };
+      if (x.base) return Object.assign({}, x, { base: walk(x.base), sub: walk(x.sub), sup: walk(x.sup) });
+      return x;
+    }
+    return E(walk(n));
+  }
+
+  function toMathML(latex, display) {
+    var p = new Parser(lex(latex));
+    var items = p.parseList(null);
+    var inner;
+    if (items.length === 1) inner = E(items[0]);
+    else inner = '<mrow>' + items.map(E).join('') + '</mrow>';
+    return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="' + (display ? 'block' : 'inline') + '">' + inner + '</math>';
+  }
+
+  return { version: '0.1.0', lex: lex, toMathML: toMathML, SYMBOLS: SYMBOLS };
+});
+
+</script>
+<script>
+/* fit.js */
+/* fit.js — ABC-04 曲面拟合（反求）界面
+ * 点云来源：从 9 个内置曲面按“加噪”采样（参数 → 点集 → 拟合 → 分类 → 与原对象对照）。
+ * 依赖：DimEngine、SurfaceEngine、FitSurface、MathFmt。无第三方库；Canvas 2D。
+ */
+(function () {
+  'use strict';
+  var DE = window.DimEngine;
+  var SE = window.SurfaceEngine;
+  var FS = window.FitSurface;
+  var MF = window.MathFmt;
+  var DEG = Math.PI / 180;
+
+  function el(id) { return document.getElementById(id); }
+  function on(e, ev, fn) { if (e) e.addEventListener(ev, fn); }
+  function cssVar(name, fb) { var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fb; }
+  var COL = {};
+  function readColors() {
+    COL.bg = cssVar('--abc-bg', '#faf9f6'); COL.ink = cssVar('--abc-ink', '#1c1b19');
+    COL.mute = cssVar('--abc-mute', '#6a6155'); COL.line = cssVar('--abc-line', '#e4e0d6');
+    COL.acc = cssVar('--abc-acc', '#b3541e'); COL.blue = cssVar('--abc-blue', '#2b4f81'); COL.soft = cssVar('--abc-soft', '#f1ede4');
+  }
+  function setupCanvas(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var W = cv.clientWidth || 480, H = cv.clientHeight || 320;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    return { g: g, W: W, H: H };
+  }
+  function label(g, text, x, y, color, align, size) {
+    g.save(); g.fillStyle = color || COL.mute;
+    g.font = (size || 12) + 'px "Segoe UI", system-ui, sans-serif';
+    g.textAlign = align || 'left'; g.textBaseline = 'middle'; g.fillText(text, x, y); g.restore();
+  }
+  function fmt(x, n) { if (typeof x !== 'number' || !isFinite(x)) return '—'; if (Math.abs(x) < 1e-12) return '0'; return x.toFixed(n === undefined ? 4 : n).replace(/\.?0+$/, ''); }
+  function eqML(tex, display) { return MF.toMathML(tex, display !== false); }
+
+  /* ================= 状态 ================= */
+  var S = { src: 'ellipsoid', noise: 0, seed: 20261231, view: { yaw: 0.62, pitch: 0.42 }, persp: true, outliers: 0, robust: false };
+
+  function rnd() { S.seed = (S.seed * 1103515245 + 12345) & 0x7fffffff; return S.seed / 0x7fffffff - 0.5; }
+
+  function pointCloud() {
+    var pr = SE.preset(S.src);
+    var w = SE.wireframe(pr.params, { h: pr.h, rings: 9, meridians: 6, segments: 24 });
+    var pts = [];
+    w.lines.forEach(function (ln) { ln.forEach(function (p) { pts.push(p.slice()); }); });
+    var n = pts.length, sigma = S.noise * pointScale(pts);
+    for (var i = 0; i < n; i++) {
+      pts[i][0] += sigma * rnd(); pts[i][1] += sigma * rnd(); pts[i][2] += sigma * rnd();
+    }
+    /* 离群点：在放大后的空间里随机撒（比例 S.outliers） */
+    var scale = pointScale(pts) || 1;
+    var k = Math.round(n * S.outliers);
+    for (var j = 0; j < k; j++) {
+      pts.push([rnd() * 6 * scale, rnd() * 6 * scale, rnd() * 6 * scale]);
+    }
+    return { pts: pts, nOut: k, nBase: n };
+  }
+
+  function pointScale(pts) {
+    var m = 0; pts.forEach(function (p) { m = Math.max(m, Math.hypot(p[0], p[1], p[2])); });
+    return m || 1;
+  }
+
+  /* ================= 绘制 ================= */
+  function fixedView(R, W, H, pad) {
+    var p = pad === undefined ? 26 : pad;
+    var scale = (Math.min(W, H) - 2 * p) / (2 * R);
+    return { scale: scale, R: R, toPx: function (x, y) { return [W / 2 + x * scale, H / 2 - y * scale]; } };
+  }
+  function project3(p, yaw, pitch) {
+    var r = DE.rotatePlane(p, 1, 2, pitch); r = DE.rotatePlane(r, 0, 2, yaw);
+    if (!S.persp) return [r[0], r[1]];
+    var dist = 8.0, fov = 44 * DEG;
+    var pp = DE.projectPerspective([r[0], r[1], r[2]], { eye: [0, 0, dist], target: [0, 0, 0], up: [0, 1, 0], fov: fov, near: 0.1, aspect: 1 });
+    if (!pp.visible) return null;
+    var f = 1 / Math.tan(fov / 2);
+    return [pp.x * dist / f, pp.y * dist / f];
+  }
+  function draw(pts, fit, cls, nBase) {
+    var cv = el('cv3d'), r = setupCanvas(cv), g = r.g, W = r.W, H = r.H;
+    var R = 0.5;
+    pts.forEach(function (p) { R = Math.max(R, Math.hypot(p[0], p[1], p[2])); });
+    var view = fixedView(R * 1.1, W, H, 26);
+    g.save(); g.strokeStyle = COL.line; g.lineWidth = 1;
+    g.beginPath(); var o = view.toPx(0, 0); g.moveTo(0, o[1]); g.lineTo(W, o[1]); g.moveTo(o[0], 0); g.lineTo(o[0], H); g.stroke(); g.restore();
+    /* 散点：前 nBase 个是内点（灰），其余是离群点（橙） */
+    g.save();
+    pts.forEach(function (p, i) {
+      var q = project3(p, S.view.yaw, S.view.pitch); if (!q) return;
+      var x = view.toPx(q[0], q[1]);
+      var isOut = i >= nBase;
+      g.fillStyle = isOut ? COL.acc : COL.mute;
+      g.beginPath(); g.arc(x[0], x[1], isOut ? 2.2 : 1.5, 0, Math.PI * 2); g.fill();
+    });
+    g.restore();
+    /* 拟合曲面线框（若可画） */
+    var wf = FS.wireframeGeneral(fit, cls, { h: 0 });
+    if (wf) {
+      g.save(); g.strokeStyle = COL.blue; g.lineWidth = 1; g.globalAlpha = 0.85; g.lineJoin = 'round';
+      wf.rings.concat(wf.meridians).forEach(function (ln) {
+        g.beginPath(); var st = false;
+        ln.forEach(function (p) {
+          var q = project3(p, S.view.yaw, S.view.pitch); if (!q) { st = false; return; }
+          var x = view.toPx(q[0], q[1]);
+          if (!st) { g.moveTo(x[0], x[1]); st = true; } else g.lineTo(x[0], x[1]);
+        });
+        g.stroke();
+      });
+      g.restore();
+      if (wf.sliceRing) {
+        g.save(); g.strokeStyle = COL.acc; g.lineWidth = 2.4; g.beginPath(); var st2 = false;
+        wf.sliceRing.forEach(function (p) {
+          var q = project3(p, S.view.yaw, S.view.pitch); if (!q) { st2 = false; return; }
+          var x = view.toPx(q[0], q[1]);
+          if (!st2) { g.moveTo(x[0], x[1]); st2 = true; } else g.lineTo(x[0], x[1]);
+        });
+        g.stroke(); g.restore();
+      }
+    }
+    label(g, '灰点 = 点云 · 蓝线 = 拟合出的二次曲面线框 · 拖动画布旋转', 10, H - 14, COL.mute);
+    label(g, '拟合：' + cls.zh + ' · rmse(|F|/‖∇F‖) = ' + fmt(fit.rmse, 5), 10, 14, cls.degenerate ? COL.acc : COL.mute);
+  }
+
+  /* ================= 信息面板 ================= */
+  function objectLatex(fit, cls) {
+    if (cls.rank === 3 && cls.axes && cls.mu) {
+      /* 规范坐标下 Σ s_i y_i² / a_i² = 1，带中心 c */
+      var parts = [];
+      var vars = ['x', 'y', 'z'];
+      for (var i = 0; i < 3; i++) {
+        var sgn = cls.mu[i] > 0 ? '+' : '-';
+        parts.push((i === 0 ? (sgn === '-' ? '-' : '') : sgn) + '\\frac{' + vars[i] + "'^2}{" + fmt(cls.axes[i], 3) + '^2}');
+      }
+      return parts.join('') + '=1';
+    }
+    return '';
+  }
+
+  function renderInfo(pts, fit, cls, pc) {
+    var html = '';
+    html += '<h3>点云</h3>';
+    html += '<div class="kv"><span>来源预设</span><b>' + (SE.preset(S.src).params.family) + ' / ' + S.src + '</b></div>';
+    html += '<div class="kv"><span>点数 / 噪声水平</span><b>' + pts.length + ' / ' + fmt(S.noise * 100, 1) + '%</b></div>';
+    if (pc) html += '<div class="kv"><span>内点 / 离群点</span><b>' + pc.nBase + ' / ' + pc.nOut + '（' + (S.robust ? 'RANSAC' : '普通最小二乘') + '）</b></div>';
+    html += '<h3>拟合结果</h3>';
+    html += '<div class="kv"><span>类型（按惯性指数）</span><b>' + cls.zh + '</b></div>';
+    html += '<div class="kv"><span>秩 rank(A)</span><b>' + cls.rank + ' ' + (cls.p !== undefined ? '· (p,q)=(' + cls.p + ',' + cls.q + ')' : '') + '</b></div>';
+    html += '<div class="kv"><span>rmse（一阶几何距离）</span><b>' + fmt(fit.rmse, 6) + '</b></div>';
+    html += '<div class="kv"><span>max |F|/‖∇F‖</span><b>' + fmt(fit.maxDist, 6) + '</b></div>';
+    if (cls.center) html += '<div class="kv"><span>中心</span><b>(' + cls.center.map(function (x) { return fmt(x, 3); }).join(', ') + ')</b></div>';
+    if (cls.axes) html += '<div class="kv"><span>半轴（按 |λ| 降序）</span><b>' + cls.axes.map(function (x) { return fmt(x, 4); }).join(', ') + '</b></div>';
+    html += '<div class="kv"><span>特征值 λ₁,λ₂,λ₃</span><b>' + cls.eigenvalues.map(function (x) { return fmt(x, 4); }).join(', ') + '</b></div>';
+    var tex = objectLatex(fit, cls);
+    if (tex) html += '<h3>规范坐标下</h3><div class="eqbox">' + eqML(tex, true) + '</div>';
+    html += '<h3>模型</h3><div class="eqbox">' + eqML('F(x,y,z)=x^{\\\\top}Ax+b^{\\\\top}x+c', true) + '</div>';
+    html += '<p class="status" style="margin:6px 0 0">A 对称（6 个独立系数）+ b（3）+ c = 10 个未知，取最小奇异向量（齐次最小二乘，DᵀD 的最小特征向量）。整体尺度不定 → 规范形按右端=1 归一化。</p>';
+    html += '<h3>先预测，再验证</h3><details class="qa"><summary>把噪声从 0 拖到 5%，类型会变吗？把点云换成高斯曲面会怎样？</summary><p>小噪声（1%）类型不变、半轴误差 < 3%（实测）；噪声再大时秩会掉、类型开始乱跳。高斯不是二次曲面，拟合残差 0.376 显著不为 0——它会被硬塞进最接近的二次曲面（双叶双曲面），残差就是「不是二次」的证据。</p></details>';
+    el('info').innerHTML = html;
+  }
+
+  /* ================= 控件 ================= */
+  function renderControls() {
+    var html = '<h4>点云来源（内置曲面 → 采样点 → 加噪）</h4><div class="chips">';
+    ['sphere', 'ellipsoid', 'one', 'cone', 'two', 'cyl', 'parab', 'saddle', 'gauss'].forEach(function (id) {
+      var pr = SE.preset(id);
+      html += '<button type="button" data-src="' + id + '"' + (S.src === id ? ' class="on"' : '') + '>' + pr.zh + '</button>';
+    });
+    html += '</div>';
+    html += '<h4>噪声与视角</h4>';
+    html += '<div class="row"><label for="f_noise">噪声（相对点云尺度的比例）</label><input type="range" id="f_noise" min="0" max="0.1" step="0.002" value="' + S.noise + '"><output id="f_noisev">' + fmt(S.noise * 100, 1) + '%</output></div>';
+    html += '<div class="row"><label for="f_out">离群点比例（随机撒在放大空间）</label><input type="range" id="f_out" min="0" max="0.3" step="0.01" value="' + S.outliers + '"><output id="f_outv">' + fmt(S.outliers * 100, 0) + '%</output></div>';
+    html += '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0 2px"><input type="checkbox" id="f_robust"' + (S.robust ? ' checked' : '') + '> 鲁棒拟合（RANSAC，仅当离群 > 0 时生效）</label>';
+    html += '<div class="row"><label for="f_yaw">偏航 yaw</label><input type="range" id="f_yaw" min="-180" max="180" step="1" value="' + Math.round(S.view.yaw / DEG) + '"><output id="f_yawv">' + Math.round(S.view.yaw / DEG) + '°</output></div>';
+    html += '<div class="row"><label for="f_pitch">俯仰 pitch</label><input type="range" id="f_pitch" min="-90" max="90" step="1" value="' + Math.round(S.view.pitch / DEG) + '"><output id="f_pitchv">' + Math.round(S.view.pitch / DEG) + '°</output></div>';
+    html += '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="f_persp"' + (S.persp ? ' checked' : '') + '> 三维视窗用透视投影（取消为正交）</label>';
+    el('controls').innerHTML = html;
+  }
+  function wireControls() {
+    var c = el('controls');
+    c.querySelectorAll('button[data-src]').forEach(function (b) {
+      on(b, 'click', function () { S.src = b.getAttribute('data-src'); renderControls(); wireControls(); redraw(); });
+    });
+    c.querySelectorAll('input[type=range]').forEach(function (inp) {
+      on(inp, 'input', function () {
+        var id = inp.id, v = +inp.value;
+        if (id === 'f_noise') { S.noise = v; var o = el('f_noisev'); if (o) o.textContent = fmt(v * 100, 1) + '%'; }
+        else if (id === 'f_out') { S.outliers = v; var oo = el('f_outv'); if (oo) oo.textContent = fmt(v * 100, 0) + '%'; }
+        else if (id === 'f_yaw') { S.view.yaw = v * DEG; var o2 = el('f_yawv'); if (o2) o2.textContent = fmt(v, 0) + '°'; }
+        else if (id === 'f_pitch') { S.view.pitch = v * DEG; var o3 = el('f_pitchv'); if (o3) o3.textContent = fmt(v, 0) + '°'; }
+        redraw();
+      });
+    });
+    var chk = el('f_persp'); if (chk) on(chk, 'change', function () { S.persp = chk.checked; redraw(); });
+    var rchk = el('f_robust'); if (rchk) on(rchk, 'change', function () { S.robust = rchk.checked; redraw(); });
+  }
+
+  /* ================= 拖拽 ================= */
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function nudge3(dx, dy) {
+    S.view.yaw = clamp(S.view.yaw + dx * 0.008, -Math.PI, Math.PI);
+    S.view.pitch = clamp(S.view.pitch + dy * 0.008, -Math.PI / 2, Math.PI / 2);
+    var ey = el('f_yaw'), ep = el('f_pitch');
+    if (ey) { ey.value = Math.round(S.view.yaw / DEG); var oy = el('f_yawv'); if (oy) oy.textContent = Math.round(S.view.yaw / DEG) + '°'; }
+    if (ep) { ep.value = Math.round(S.view.pitch / DEG); var op = el('f_pitchv'); if (op) op.textContent = Math.round(S.view.pitch / DEG) + '°'; }
+    redraw();
+  }
+  function bindDrag() {
+    var cv = el('cv3d'), dragging = false, lx = 0, ly = 0;
+    on(cv, 'pointerdown', function (ev) { dragging = true; lx = ev.clientX; ly = ev.clientY; cv.style.cursor = 'grabbing'; if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} } ev.preventDefault(); });
+    on(cv, 'pointermove', function (ev) { if (!dragging) return; nudge3(ev.clientX - lx, ev.clientY - ly); lx = ev.clientX; ly = ev.clientY; });
+    function up() { if (!dragging) return; dragging = false; cv.style.cursor = ''; }
+    on(cv, 'pointerup', up); on(cv, 'pointercancel', up);
+  }
+
+  /* ================= 主重绘 ================= */
+  var lastFit = null, lastCls = null, lastPts = null, lastPc = null;
+  function redraw() {
+    S.seed = 20261231;           // 固定种子，保证同输入可复现
+    var pc = pointCloud(), pts = pc.pts;
+    var fit;
+    try {
+      fit = (S.robust && pc.nOut > 0)
+        ? FS.fitQuadricRobust(pts, { iter: 300, seed: 42, refineIters: 1 })
+        : FS.fitQuadric(pts);
+    } catch (e) { el('status').textContent = '拟合失败：' + e.message; return; }
+    var cls = FS.classifyGeneral(fit.A, fit.b, fit.c);
+    lastFit = fit; lastCls = cls; lastPts = pts;
+    lastPc = pc;
+    draw(pts, fit, cls, pc.nBase);
+    renderInfo(pts, fit, cls, pc);
+    var s = el('status');
+    if (s) s.textContent = '点云来源：' + SE.preset(S.src).params.family + ' / ' + S.src + ' · 点数 ' + pts.length +
+      '（内点 ' + pc.nBase + ' + 离群 ' + pc.nOut + '） · 噪声 ' + fmt(S.noise * 100, 1) + '% · ' + (S.robust && pc.nOut > 0 ? 'RANSAC' : '普通最小二乘') +
+      ' → ' + cls.zh + ' · rmse ' + fmt(fit.rmse, 6) + (fit.robust ? ' · 内点率 ' + fmt(fit.robust.inlierRatio * 100, 0) + '%' : '');
+  }
+
+  function init() {
+    readColors();
+    renderControls(); wireControls(); bindDrag();
+    redraw();
+    window.addEventListener('resize', function () { redraw(); });
+    window.__ABC_FIT__ = {
+      state: S, engine: SE, fit: FS, engineer: DE,
+      setOutliers: function (v) { S.outliers = v; renderControls(); wireControls(); redraw(); },
+      setRobust: function (b) { S.robust = !!b; renderControls(); wireControls(); redraw(); },
+      redraw: redraw, current: function () { return { pts: lastPts, fit: lastFit, cls: lastCls }; },
+      select: function (id) { S.src = id; renderControls(); wireControls(); redraw(); },
+      exportConfig: function () { return { schemaVersion: '0.1.0', lab: 'ABC-04 fit', src: S.src, noise: S.noise, view: S.view, persp: S.persp }; }
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>

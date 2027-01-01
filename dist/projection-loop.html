@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>投影与信息损失 · 第一个闭环</title>
+<style>
+:root{
+  --bg:#faf9f6; --ink:#1c1b19; --mute:#6a6155; --line:#e4e0d6;
+  --acc:#b3541e; --blue:#2b4f81; --soft:#f1ede4; --ok:#2c6e49; --bad:#a23b2a;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(14px,3vw)}
+header{padding:18px 0 10px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;line-height:1.25;margin:0;font-weight:600}
+.sub{margin:4px 0 0;color:var(--mute);font-size:13.5px}
+.goal{margin:8px 0 0;font-size:13.5px;max-width:860px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.nav a,.nav button{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13.5px;min-height:38px;background:#fff;text-decoration:none;color:inherit}
+.nav a{color:var(--blue);border-color:#cfd9e6}
+.nav a:hover{background:var(--soft)}
+.nav button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+main.wrap{padding-top:14px;padding-bottom:40px}
+.tabpane{display:none}
+.tabpane.on{display:block}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+.panel h2{font-size:16px;margin:0 0 8px;font-weight:600}
+.panel h3{font-size:13px;color:var(--mute);font-weight:600;margin:12px 0 4px}
+.muted{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px;color:var(--mute);background:var(--soft);margin:0 4px 4px 0}
+.tag.b{color:var(--blue);border-color:#cfd9e6;background:#eef3f9}
+.tag.a{color:var(--acc);border-color:#e8c9b6;background:#fbeee6}
+.tag.ok{color:var(--ok);border-color:#bcd8c5;background:#eaf5ee}
+.tag.bad{color:var(--bad);border-color:#e6c3bc;background:#fbece9}
+.btn{background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;min-height:36px}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:#234168}
+.btn.small{padding:4px 8px;font-size:12.5px;min-height:30px}
+/* 路径 */
+.pathbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pathbtn{flex:1 1 220px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.pathbtn.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset;background:#f6f9fc}
+.pathbtn b{display:block;font-size:14px}
+.pathbtn span{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.stage{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;background:#fff}
+.stage.done{border-color:#bcd8c5;background:#f7fbf8}
+.stage h4{margin:0 0 4px;font-size:14px}
+.stage .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.stage .links a{font-size:12.5px;border:1px solid #cfd9e6;border-radius:7px;padding:3px 8px;text-decoration:none;color:var(--blue);background:#f6f9fc}
+.stage .links a:hover{background:#e8f0f9}
+.stage .links a.exp{border-color:#e8c9b6;color:var(--acc);background:#fdf4ee}
+/* 节点表 */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid #f0ede5;padding:5px 6px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12.5px}
+.lv{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--soft)}
+.lv.L1{background:#f4f1ea}.lv.L2{background:#e9f0f8;border-color:#cfd9e6;color:var(--blue)}
+.lv.L3{background:#e2ecf7;border-color:#b9cde3;color:#1f4270}.lv.L4{background:#dce7f4;border-color:#a9c1dc;color:#173a66}
+.lv.L5{background:#f7e7da;border-color:#e8c9b6;color:var(--acc)}.lv.L6{background:#f3ded4;border-color:#dfb29c;color:#8f3f13}
+.lbf{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin:6px 0 2px}
+/* 题目 */
+.task{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff}
+.task.pass{border-color:#bcd8c5;background:#f8fbf9}
+.task.fail{border-color:#e6c3bc;background:#fdf8f7}
+.task .q{font-size:14.5px;margin:2px 0 6px}
+.task .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.task textarea{width:100%;min-height:54px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.task .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.fb{font-size:13px;margin-top:6px}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.ans{display:none;margin-top:6px;background:var(--soft);border-radius:8px;padding:7px 9px;font-size:13px}
+.ans.open{display:block}
+.ans b{font-weight:600}
+.statline{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:4px 0 2px}
+.statline b{color:var(--ink)}
+/* 等级条 */
+.mastery7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0 2px}
+.mastery7 div{border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:11.5px;text-align:center;background:#fff}
+.mastery7 div.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* 实验卡 */
+.expcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.expcard{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.expcard b{font-size:13.5px;display:block}
+.expcard p{margin:3px 0 6px;font-size:12.5px;color:var(--mute)}
+.expcard a{font-size:12.5px;color:var(--blue)}
+.varrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.varrow input{flex:1 1 260px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.codebox{background:var(--soft);border-radius:8px;padding:8px 10px;font:12.5px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-word}
+details{border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-top:6px;background:#fff}
+summary{cursor:pointer;font-size:13px}
+details .inner{padding-top:6px;font-size:13px}
+.deftext{font-size:13px;line-height:1.6}
+/* 学习页（五段式） */
+.studybar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.studytitle{font-size:20px;margin:6px 0 10px;font-weight:600;line-height:1.3}
+.draftnote{font-size:12.5px;color:#8a5a1c;background:#fdf3e3;border:1px solid #f0d9b5;border-radius:7px;padding:4px 9px;margin:0 0 10px}
+.sec{margin:16px 0 0}
+.sec h3{font-size:14px;color:var(--blue);font-weight:600;margin:0 0 6px;letter-spacing:.02em}
+.sec h4{font-size:13.5px;margin:10px 0 2px;font-weight:600}
+.lead{font-size:15.5px;line-height:1.65;margin:0;padding:8px 12px;background:#f6f9fc;border-left:3px solid var(--blue);border-radius:6px}
+.para p{font-size:14.5px;line-height:1.7;margin:0 0 2px}
+.exbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.exq{font-size:14px;margin-bottom:6px}
+.steps{margin:4px 0 6px;padding-left:22px}
+.steps li{font-size:14px;line-height:1.7;margin:3px 0}
+.exans{font-size:14px;margin:4px 0 0;padding-top:6px;border-top:1px dashed var(--line)}
+.cex{border:1px solid #f0d9b5;background:#fdf9f1;border-radius:10px;padding:9px 12px;margin-top:10px;font-size:13.5px;line-height:1.65}
+.cex p{margin:3px 0 0}
+.hand{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;background:#fff}
+.hand p{font-size:13.5px;line-height:1.65;margin:4px 0 6px;color:#3a3733}
+.practice{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;background:#fff}
+.practice.pass{border-color:#bcd8c5;background:#f8fbf9}
+.practice .pmeta{display:flex;gap:6px;align-items:center;margin-bottom:3px}
+.practice .q{font-size:14px;margin-bottom:5px}
+.practice input{width:100%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.practice .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+.defold{margin-top:14px}
+.defold summary{font-size:13px;color:var(--mute)}
+.defold .inner,.defold .deftext{padding-top:6px}
+/* 课本 / 论文式公式：原生 MathML + 数学衬线字体 */
+.iminl{white-space:nowrap}
+.iminl math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:1.06em}
+.math{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif}
+.eqline{overflow-x:auto;padding:2px 0}
+.deftext .k{color:var(--mute);font-size:12.5px}
+.progressbar{height:8px;border-radius:999px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
+.progressbar i{display:block;height:100%;background:var(--blue);width:0}
+@media print{.nav,.btn,.toolbar{display:none!important}.tabpane{display:block!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1 id="hTitle">投影与信息损失</h1>
+    <p class="sub" id="hSub"></p>
+    <p class="goal" id="hGoal"></p>
+    <nav class="nav" aria-label="视图">
+      <button type="button" data-tab="path" class="on">学习路径</button>
+      <button type="button" data-tab="nodes">知识节点</button>
+      <button type="button" data-tab="tasks">验证（25 题）</button>
+      <button type="button" data-tab="exps">9 个实验</button>
+      <button type="button" data-tab="me">我的证据</button>
+      <a href="abc-hub.html">← ABC 首页</a>
+      <a id="lnkLab" href="dimension-lab.html" target="_blank" rel="noopener">打开维度实验室 ↗</a>
+      <a id="lnkMap" href="https://shenhunyan.github.io/math-map/math-map.html" target="_blank" rel="noopener">打开数学地图 ↗</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="tabpane on" id="pane-path"></section>
+  <section class="tabpane" id="pane-nodes"></section>
+  <section class="tabpane" id="pane-tasks"></section>
+  <section class="tabpane" id="pane-exps"></section>
+  <section class="tabpane" id="pane-me"></section>
+</main>
+<script>
+/* loop-grade.js */
+/* loop-grade.js — 闭环验证题的本地评分内核（无 DOM，Node / 浏览器通用）
+ *
+ * 三种判分方式（写在每题的 accept.mode 里）：
+ *   keywords : 关键词命中——any 中任意一个出现；all 中每组至少一个出现（组内是「或」）
+ *   number   : 从作答里抽出所有数，任意一个与 value 相差 ≤ tol 就通过（允许写中间步骤，如「5 − 2 = 3」）
+ *   manual   : 不自动判分，作答 = 'done' 才算通过（自报，页面会提示）
+ *
+ * 文本归一化：全角转半角、小写、压缩空白；同时保留「去空白版」用于「4 1 1 2」这类写法。
+ * 这是学习自检工具，不是防作弊考试：判定结果只用于「给当前掌握等级一个证据」。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.LoopGrade = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var FULL = { '，': ',', '。': '.', '：': ':', '；': ';', '（': '(', '）': ')', '！': '!', '？': '?', '、': ',', '　': ' ', '−': '-', '–': '-', '—': '-', '×': 'x', '＝': '=', '＜': '<', '＞': '>' };
+  var POW = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+
+  function normalize(s) {
+    var t = String(s === undefined || s === null ? '' : s);
+    var out = '';
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (FULL[ch] !== undefined) out += FULL[ch];
+      else if (POW[ch] !== undefined) out += POW[ch];
+      else out += ch;
+    }
+    return out.toLowerCase().replace(/\s+/g, ' ').trim();
+  }
+  function squash(s) { return normalize(s).replace(/\s+/g, ''); }
+
+  /* 去掉 LaTeX 排版记号，只留可读的纯文本（判分用）：
+   *   $x$ → x；\alpha → α；\frac{a}{b} → a/b；\sqrt{2} → √2；\mathbb{R} → R；\, \; \quad → 空格
+   * 这样页面能用课本公式显示，而判分仍按人写的文字比对。 */
+  var TEX_SYM = {
+    alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', lambda: 'λ', mu: 'μ', pi: 'π', sigma: 'σ',
+    phi: 'φ', omega: 'ω', Gamma: 'Γ', Delta: 'Δ', Sigma: 'Σ', Omega: 'Ω', to: '→', rightarrow: '→',
+    leftarrow: '←', Rightarrow: '⇒', Leftrightarrow: '⇔', times: '×', cdot: '·', div: '÷', le: '≤', ge: '≥',
+    ne: '≠', neq: '≠', approx: '≈', in: '∈', notin: '∉', perp: '⊥', cong: '≅', equiv: '≡', subset: '⊂',
+    infty: '∞', partial: '∂', nabla: '∇', perp2: '⊥', lvert: '|', rvert: '|', vert: '|', langle: '⟨', rangle: '⟩',
+    dots: '…', cdots: '⋯', ldots: '…', quad: ' ', qquad: '  ', textbackslash: '\\',
+    lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', perp: '⊥'
+  };
+  function plain(input) {
+    var s = String(input === undefined || input === null ? '' : input);
+    s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, ' $1/$2 ');
+    s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√$1');
+    s = s.replace(/\\sqrt\s*([0-9A-Za-z])/g, '√$1');
+    s = s.replace(/\\(?:mathbb|mathrm|mathbf|text|textrm|operatorname|mathcal|boldsymbol|bm)\s*\{([^{}]*)\}/g, '$1');
+    s = s.replace(/\\(left|right|big|Big|bigl|bigr)(?![A-Za-z])/g, '');
+    s = s.replace(/\\[,;:]/g, ' ');
+    s = s.replace(/\\,|\\;|\\!|\\ /g, ' ');
+    s = s.replace(/\\([A-Za-z]+)/g, function (m, name) {
+      if (TEX_SYM[name] !== undefined) return TEX_SYM[name];
+      // 未知命令（dim、rank、ker、circ 等）：保留词本身并补一个空格，避免与相邻字母粘连
+      return ' ' + name + ' ';
+    });
+    s = s.replace(/\^\s*\\?circ\b/g, '°');
+    s = s.replace(/\^\s*(\\?prime)/g, '′');
+    s = s.replace(/\^\s*2/g, '²').replace(/\^\s*3/g, '³');
+    var SUBU = '₀₁₂₃₄₅₆₇₈₉';
+    s = s.replace(/_(\d)/g, function (m, d) { return SUBU[+d]; });
+    s = s.replace(/[\^_]/g, function (m) { return ' '; });
+    s = s.replace(/[{}$]/g, '');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function contains(text, kw) {
+    var a = normalize(text), b = normalize(kw);
+    if (!b) return false;
+    if (a.indexOf(b) >= 0 || squash(text).indexOf(squash(kw)) >= 0) return true;
+    var pa = normalize(plain(text)), pb = normalize(kw);
+    return pa.indexOf(pb) >= 0 || squash(pa).indexOf(squash(pb)) >= 0;
+  }
+
+  /* 抽取文本中的全部十进制数（允许负号、小数）。中文数字不识别。 */
+  function numbers(text) {
+    var s = String(text === undefined || text === null ? '' : text).replace(/[−–—]/g, '-');
+    var out = [], m, re = /-?\d+(?:\.\d+)?/g;
+    while ((m = re.exec(s))) out.push(parseFloat(m[0]));
+    return out;
+  }
+  function firstNumber(text) {
+    var a = numbers(text);
+    return a.length ? a[0] : null;
+  }
+
+  var LEVELS = ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6'];
+
+  /* grade(task, answer) → { pass, mode, matched, detail } */
+  function grade(task, answer) {
+    if (!task || !task.accept) return { pass: false, mode: 'none', matched: [], detail: '无判分规则' };
+    var acc = task.accept, mode = acc.mode, raw = answer === undefined || answer === null ? '' : String(answer);
+
+    if (mode === 'manual') {
+      var done = raw === 'done';
+      return { pass: done, mode: mode, matched: [], detail: done ? '已自报完成（需对照参考答案自查）' : '未自报完成' };
+    }
+
+    if (mode === 'number') {
+      var nums = numbers(plain(raw));
+      if (!nums.length) return { pass: false, mode: mode, matched: [], detail: '没有读到数字' };
+      var tol = typeof acc.tol === 'number' ? acc.tol : 0;
+      // 自检工具：作答里任意一个数落在容差内就算对（允许写出中间步骤，如「5 − 2 = 3」）
+      for (var i = 0; i < nums.length; i++) {
+        if (Math.abs(nums[i] - acc.value) <= tol) {
+          return { pass: true, mode: mode, matched: [String(nums[i])], detail: '匹配 ' + nums[i] + '（要求 ' + acc.value + ' ± ' + tol + '）' };
+        }
+      }
+      return { pass: false, mode: mode, matched: [], detail: '读到 ' + nums.join(', ') + '，都不在 ' + acc.value + ' ± ' + tol };
+    }
+
+    if (mode === 'keywords') {
+      if (!raw.trim()) return { pass: false, mode: mode, matched: [], detail: '未作答' };
+      // alt：若干「备选写法」，每组内所有关键词都出现就算过（用在一串答案的简写，如「4,1,1,2」）
+      if (Array.isArray(acc.alt)) {
+        for (var a = 0; a < acc.alt.length; a++) {
+          var grpAlt = acc.alt[a], allHit = true, hits = [];
+          for (var q = 0; q < grpAlt.length; q++) {
+            if (contains(raw, grpAlt[q])) hits.push(grpAlt[q]); else { allHit = false; break; }
+          }
+          if (allHit) return { pass: true, mode: mode, matched: hits, detail: '命中备选写法：' + hits.join(' ') };
+        }
+      }
+      var matched = [], missing = [];
+      var any = acc.any || [];
+      if (any.length) {
+        var hitAny = false;
+        for (var i = 0; i < any.length; i++) if (contains(raw, any[i])) { matched.push(any[i]); hitAny = true; break; }
+        if (!hitAny) return { pass: false, mode: mode, matched: [], detail: '未命中要点关键词（any）' };
+      }
+      var all = acc.all || [];
+      for (var g = 0; g < all.length; g++) {
+        var grp = all[g], hitG = false;
+        for (var j = 0; j < grp.length; j++) if (contains(raw, grp[j])) { matched.push(grp[j]); hitG = true; break; }
+        if (!hitG) missing.push(grp[0]);
+      }
+      if (missing.length) return { pass: false, mode: mode, matched: matched, detail: '还缺要点：' + missing.join(' / ') };
+      if (!any.length && !all.length) return { pass: false, mode: mode, matched: [], detail: '题目没有关键词规则' };
+      return { pass: true, mode: mode, matched: matched, detail: '命中：' + matched.join('、') };
+    }
+
+    return { pass: false, mode: mode, matched: [], detail: '未知判分方式 ' + mode };
+  }
+
+  /* 由「每题是否通过」算每个节点的掌握等级：该节点通过的题里最高 level。
+   * 返回 { nodeId: { level:'L2', passed:2, total:3, tasks:{Q01:true…} } } */
+  function computeMastery(loop, results) {
+    var out = {};
+    (loop.nodes || []).forEach(function (node) { out[node.id] = { level: 'L0', passed: 0, total: 0, tasks: {} }; });
+    var byId = {};
+    (loop.tasks || []).forEach(function (t) { byId[t.id] = t; });
+    (loop.nodes || []).forEach(function (node) {
+      (node.tasks || []).forEach(function (tid) {
+        var t = byId[tid];
+        if (!t) return;
+        out[node.id].total++;
+        var passed = !!(results && results[tid] && results[tid].pass);
+        out[node.id].tasks[tid] = passed;
+        if (passed) {
+          out[node.id].passed++;
+          if (LEVELS.indexOf(t.level) > LEVELS.indexOf(out[node.id].level)) out[node.id].level = t.level;
+        }
+      });
+    });
+    return out;
+  }
+
+  /* 缺口清单：未通过的题 + 无题的节点 + 只有低阶题（<L2）的节点 */
+  function gaps(loop, results) {
+    var mastered = computeMastery(loop, results);
+    var noTask = [], lowOnly = [], todoTasks = [];
+    (loop.nodes || []).forEach(function (n) {
+      var m = mastered[n.id];
+      if (m.total === 0) noTask.push(n.id);
+      else if (LEVELS.indexOf(m.level) < 2) lowOnly.push(n.id);
+    });
+    (loop.tasks || []).forEach(function (t) {
+      if (!(results && results[t.id] && results[t.id].pass)) todoTasks.push(t.id);
+    });
+    return { noTask: noTask, lowOnly: lowOnly, todoTasks: todoTasks };
+  }
+
+  return {
+    version: '0.1.0',
+    LEVELS: LEVELS,
+    normalize: normalize, plain: plain, contains: contains, firstNumber: firstNumber, numbers: numbers,
+    grade: grade, computeMastery: computeMastery, gaps: gaps
+  };
+});
+
+</script>
+<script>
+/* mathfmt.js */
+/* mathfmt.js — 把「课本/论文/手写风格」的 LaTeX 子集排成原生 MathML（无 DOM 依赖也可生成字符串）
+ *
+ * 为什么用 MathML：Chrome/Edge/Firefox/Safari 都原生支持，零依赖、离线可用（不引 MathJax/KaTeX）。
+ * 字体走 "Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif，与论文/教科书手写体一致。
+ *
+ * 支持的 LaTeX 子集（够 ABC 用）：
+ *   \frac{}{} \sqrt{} \sqrt[n]{}   ^ _  上下标（含 \sum_{}^{}）
+ *   \text{} \mathrm{} \mathcal{} \mathbb{}（R→ℝ, N, Z, Q, C）\vec{} \bar{} \hat{} \| \|
+ *   \left( \right) \left[ \right] \left\{ \right\} \left| \right| \cdot \times \pm \mp \le \ge \ne \approx \in \notin \to \mapsto \Rightarrow \iff
+ *   \sum \prod \int \lim \infty \partial \nabla \perp \oplus \cong \simeq \equiv \subset \forall \exists \emptyset
+ *   \cos \sin \tan \det \dim \ker \rank \span \max \min \exp \log \ln \mathrm{d}
+ *   希腊字母 \alpha … \omega，\Gamma \Delta \Lambda \Pi \Sigma \Phi \Psi \Omega
+ *   矩阵 \begin{pmatrix} a & b \\ c & d \end{pmatrix}
+ *   换行 \\（在普通公式里不换行；矩阵内是行分隔），& 是列分隔
+ *
+ * 约定：未知命令按 \mathrm{原文} 输出（不抛错，绝不静默吞字符）；$ 不识别（调用方传裸 LaTeX）。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathFmt = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var SYMBOLS = {
+    cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓', le: '≤', ge: '≥', ne: '≠', neq: '≠', approx: '≈',
+    in: '∈', notin: '∉', to: '→', rightarrow: '→', leftarrow: '←', leftrightarrow: '↔', mapsto: '↦', Rightarrow: '⇒', Leftrightarrow: '⇔', iff: '⇔',
+    perp: '⊥', oplus: '⊕', cong: '≅', simeq: '≃', equiv: '≡', subset: '⊂', subseteq: '⊆', supset: '⊃',
+    forall: '∀', exists: '∃', emptyset: '∅', varnothing: '∅', infty: '∞', partial: '∂', nabla: '∇',
+    langle: '⟨', rangle: '⟩', lVert: '‖', rVert: '‖', Vert: '‖', lvert: '|', rvert: '|', ldots: '…', cdots: '⋯', dots: '…', quad: '\u2003', qquad: '\u2003\u2003',
+    ',': '\u2009', ';': '\u2005', ':': '\u2005', '!': '', ' ': ' ',
+    colon: ':', circ: '∘', degree: '°', prime: '′', mid: '|', parallel: '∥', angle: '∠', triangle: '△', square: '□',
+    alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+    theta: 'θ', vartheta: 'ϑ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
+    rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+    Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
+  };
+  var OPERATORS = { sum: '∑', prod: '∏', int: '∫', bigcup: '⋃', bigcap: '⋂' };
+  var FUNCS = { cos: 1, sin: 1, tan: 1, cot: 1, sec: 1, csc: 1, arccos: 1, arcsin: 1, arctan: 1, det: 1, dim: 1, ker: 1, rank: 1, span: 1, max: 1, min: 1, exp: 1, log: 1, ln: 1, lim: 1, Pr: 1, sgn: 1, arg: 1 };
+  var BB = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', P: 'ℙ', H: 'ℍ' };
+  var CAL = { S: '𝒮', L: 'ℒ', P: '𝒫', F: 'ℱ', R: 'ℛ', D: '𝒟', E: 'ℰ', B: 'ℬ', M: 'ℳ', N: '𝒩', O: '𝒪', G: '𝒢' };
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* 词法：把 LaTeX 片段切成 token 流 */
+  function lex(src) {
+    var s = String(src === undefined || src === null ? '' : src), i = 0, out = [];
+    while (i < s.length) {
+      var ch = s[i];
+      if (ch === '\\') {
+        var m = /^\\([A-Za-z]+|\\)/.exec(s.slice(i));
+        if (m) { out.push({ t: 'cmd', v: m[1] }); i += m[0].length; continue; }
+        // 单字符控制符，如 \, \; \{ \} \| \%
+        var c2 = s[i + 1];
+        if (c2 === undefined) { i++; continue; }
+        out.push({ t: 'sym', v: c2 });
+        i += 2;
+        continue;
+      }
+      if (ch === '{') { out.push({ t: 'open' }); i++; continue; }
+      if (ch === '}') { out.push({ t: 'close' }); i++; continue; }
+      if (ch === '^') { out.push({ t: 'sup' }); i++; continue; }
+      if (ch === '_') { out.push({ t: 'sub' }); i++; continue; }
+      if (ch === '&') { out.push({ t: 'amp' }); i++; continue; }
+      if (ch === '$') { i++; continue; } // 宽容：$ 不识别
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9]/.test(ch)) {
+        var m2 = /^[0-9]+(?:\.[0-9]+)?/.exec(s.slice(i));
+        out.push({ t: 'num', v: m2[0] }); i += m2[0].length; continue;
+      }
+      if (/[A-Za-z]/.test(ch)) { out.push({ t: 'letter', v: ch }); i++; continue; }
+      out.push({ t: 'char', v: ch }); i++;
+    }
+    return out;
+  }
+
+  /* 解析器：token 数组 → 精简 AST。
+   * 节点：{t:'mi'|'mn'|'mo'|'mtext'|'mfrac'|'msqrt'|'mroot'|'msub'|'msup'|'msubsup'|'munderover'|'mrow'|'mfenced'|'mtable'|'mspace'|'mstyle'} */
+  function Parser(tokens) { this.tk = tokens; this.i = 0; this.n = tokens.length; }
+  Parser.prototype.peek = function () { return this.tk[this.i]; };
+  Parser.prototype.next = function () { return this.tk[this.i++]; };
+
+  Parser.prototype.skipAmp = function () { while (this.peek() && this.peek().t === 'amp') this.i++; };
+
+  /* 解析一组原子，直到遇到停止 token（'close' 或指定 cmd） */
+  Parser.prototype.parseList = function (stop) {
+    var items = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'close') break;
+      if (stop && t.t === 'cmd' && t.v === stop) break;
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') { items.push({ t: 'mspace' }); this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) items.push(a);
+    }
+    return items;
+  };
+
+  Parser.prototype.parseGroup = function () {
+    // 若下一个是 { ... } 取整组；否则取单个原子
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    return this.parseAtom() || { t: 'mrow', items: [] };
+  };
+
+  Parser.prototype.parseScripts = function (base) {
+    var sub = null, sup = null;
+    for (;;) {
+      var t = this.peek();
+      if (!t) break;
+      if (t.t === 'sub' && sub === null) { this.i++; sub = this.parseGroup(); continue; }
+      if (t.t === 'sup' && sup === null) { this.i++; sup = this.parseGroup(); continue; }
+      break;
+    }
+    // 同时带上下标的 ∑ 用 munderover，其余用 msubsup
+    var isOp = base && base.t === 'mo' && (base.v === '∑' || base.v === '∏' || base.v === '∫' || base.t === 'mop');
+    if (sub && sup) return { t: isOp ? 'munderover' : 'msubsup', base: base, sub: sub, sup: sup, op: isOp };
+    if (sub) return { t: isOp ? 'munder' : 'msub', base: base, sub: sub, op: isOp };
+    if (sup) return { t: isOp ? 'mover' : 'msup', base: base, sup: sup, op: isOp };
+    return base;
+  };
+
+  Parser.prototype.parseScripted = function () {
+    var a = this.parseAtom();
+    if (!a) return null;
+    // 后面可能跟 ^ _ （支持 x^2_1 的书写）
+    if (this.peek() && (this.peek().t === 'sup' || this.peek().t === 'sub')) {
+      // 若 base 是一个组（来自 {\cdot} 等），保持
+      return this.parseScripts(a);
+    }
+    return a;
+  };
+
+  Parser.prototype.parseAtom = function () {
+    var t = this.next();
+    if (!t) return null;
+    if (t.t === 'open') {
+      var list = this.parseList(null);
+      if (this.peek() && this.peek().t === 'close') this.i++;
+      return { t: 'mrow', items: list };
+    }
+    if (t.t === 'num') return { t: 'mn', v: t.v };
+    if (t.t === 'letter') return { t: 'mi', v: t.v };
+    if (t.t === 'char') {
+      // 一元负号/正号保持二元运算的正体
+      return { t: 'mo', v: t.v };
+    }
+    if (t.t === 'sym') {
+      if (t.v === '\\') return { t: 'mspace' };
+      if (t.v === '{' || t.v === '}' || t.v === '|') return { t: 'mo', v: t.v === '|' ? '‖' : t.v };
+      if (t.v === '%') return { t: 'mo', v: '%' };
+      if (t.v === ',') return { t: 'mspace' };
+      if (t.v === ' ') return { t: 'mspace' };
+      return { t: 'mi', v: t.v };
+    }
+    if (t.t === 'cmd') return this.parseCommand(t.v);
+    return null;
+  };
+
+  Parser.prototype.parseCommand = function (name) {
+    var SYM = SYMBOLS, OPS = OPERATORS;
+    if (name === 'xrightarrow' || name === 'xleftarrow') {
+      var lbl = this.parseGroup();
+      var arrow = name === 'xrightarrow' ? '\u2192' : '\u2190';
+      return { t: 'mover', base: { t: 'mo', v: arrow, stretchy: true }, sup: lbl };
+    }
+    if (name === 'frac' || name === 'dfrac' || name === 'tfrac' || name === 'cfrac') {
+      var a = this.parseGroup(), b = this.parseGroup();
+      var fr = { t: 'mfrac', num: a, den: b };
+      if (name === 'dfrac' || name === 'cfrac') fr.display = true;
+      return fr;
+    }
+    if (name === 'sqrt') {
+      var root = null;
+      if (this.peek() && this.peek().t === 'char' && this.peek().v === '[') {
+        // \sqrt[n]{x}
+        this.i++;
+        var rt = [];
+        while (this.peek() && !(this.peek().t === 'char' && this.peek().v === ']')) rt.push(this.next());
+        if (this.peek()) this.i++;
+        root = new Parser(rt).parseList(null);
+        if (!root.length) root = null; else if (root.length === 1) root = root[0];
+        // 简化：此时 root 一直是节点；若数组则包 mrow
+        if (root && root.length) root = { t: 'mrow', items: root };
+      }
+      var body = this.parseGroup();
+      return root ? { t: 'mroot', base: body, root: root } : { t: 'msqrt', item: body };
+    }
+    if (name === 'text' || name === 'textrm' || name === 'mbox') {
+      // 读原始文本（直到配对的 }）
+      return this.parseTextGroup(name === 'text');
+    }
+    if (name === 'mathrm') { return { t: 'mstyle', style: 'mathrm', item: this.parseGroup() }; }
+    if (name === 'mathcal') { return { t: 'mstyle', style: 'mathcal', item: this.parseGroup() }; }
+    if (name === 'mathbb') { return { t: 'mstyle', style: 'mathbb', item: this.parseGroup() }; }
+    if (name === 'mathbf' || name === 'boldsymbol' || name === 'bm') { return { t: 'mstyle', style: 'mathbf', item: this.parseGroup() }; }
+    if (name === 'operatorname' || name === 'DeclareMathOperator') {
+      // \operatorname{im} → 正体函数名（MathML <mo> 带适当的 operator 间距）
+      var raw = this.parseTextGroup(false);
+      return { t: 'mi', v: (raw && raw.v ? raw.v : ''), fn: true };
+    }
+    if (name === 'vec' || name === 'bar' || name === 'hat' || name === 'tilde') {
+      var v = this.parseGroup();
+      return { t: 'mover', base: v, sup: { t: 'mo', v: name === 'vec' ? '→' : name === 'bar' ? '¯' : name === 'hat' ? '^' : '~' }, accent: true };
+    }
+    if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigl' || name === 'bigr') {
+      // \left( ... \right) ：这里只丢掉 left/right 修饰，括号本身作为 char 正常解析；
+      // 为了让括号可以伸缩，收集到 \right 为止
+      if (name === 'left') {
+        var openTok = this.next();
+        var inner = [];
+        while (this.i < this.n) {
+          var tk = this.peek();
+          if (tk.t === 'cmd' && tk.v === 'right') break;
+          if (tk.t === 'close') break;
+          inner.push(this.parseScripted());
+        }
+        var closeCh = '';
+        if (this.peek() && this.peek().t === 'cmd' && this.peek().v === 'right') { this.i++; var ctk = this.next(); closeCh = ctk ? ctk.v : ''; }
+        return { t: 'mfenced', open: openCh(openTok), close: openCh(ctk), items: inner.filter(Boolean) };
+      }
+      if (name === 'right') { this.next(); return { t: 'mo', v: '' }; }
+      this.next(); return null; // \big( 等：丢掉修饰，括号字符随后的 char 会被正常解析
+    }
+    if (name === 'begin') {
+      var env = this.parseRawName();
+      return this.parseMatrix(env);
+    }
+    if (name === 'end') { this.parseRawName(); return null; }
+    if (name === 'pmod') { var pp = this.parseGroup(); return { t: 'mrow', items: [{ t: 'mo', v: '(' }, { t: 'mo', v: 'mod' }, { t: 'mspace' }, pp, { t: 'mo', v: ')' }] }; }
+    if (name === 'mod') { return { t: 'mo', v: 'mod' }; }
+    if (OPS[name]) return { t: 'mo', v: OPS[name], op: true };
+    if (SYM[name] !== undefined) {
+      var v2 = SYM[name];
+      if (/^[A-Za-z]$/.test(v2)) return { t: 'mi', v: v2 };
+      if (FUNCS[name]) return { t: 'mi', v: v2, fn: true };
+      return { t: 'mo', v: v2 };
+    }
+    if (FUNCS[name]) return { t: 'mi', v: name, fn: true };
+    // 未知命令：按正体原文输出（不吞字符）
+    return { t: 'mi', v: name, roman: true };
+
+    function openCh(tok) {
+      if (!tok) return '';
+      if (tok.t === 'char') return tok.v;
+      if (tok.t === 'sym') return tok.v === '{' || tok.v === '}' ? tok.v : (tok.v === '|' ? '|' : tok.v);
+      return '';
+    }
+  };
+
+  Parser.prototype.parseRawName = function () {
+    // 读 {pmatrix} 里的名字
+    var name = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      while (this.peek() && this.peek().t !== 'close') { var t = this.next(); name += (t.v || ''); }
+      if (this.peek()) this.i++;
+    } else if (this.peek()) {
+      name = this.next().v || '';
+    }
+    return name;
+  };
+
+  Parser.prototype.parseTextGroup = function (keepSpace) {
+    // text 内容：从原始串重新读会更准；这里 token 流已经去过空白，所以只能拼回
+    var s = '';
+    if (this.peek() && this.peek().t === 'open') {
+      this.i++;
+      var depth = 1;
+      while (this.i < this.n && depth > 0) {
+        var t = this.next();
+        if (t.t === 'open') { depth++; s += '{'; continue; }
+        if (t.t === 'close') { depth--; if (depth === 0) break; s += '}'; continue; }
+        if (t.t === 'cmd') { s += '\\' + t.v; continue; }
+        if (t.t === 'sym') { s += t.v; continue; }
+        if (t.t === 'letter' || t.t === 'num' || t.t === 'char') { s += t.v; continue; }
+        if (t.t === 'sup') { s += '^'; continue; }
+        if (t.t === 'sub') { s += '_'; continue; }
+      }
+    }
+    return { t: 'mtext', v: s.replace(/\\,/g, ' ').replace(/\\;/g, ' ') };
+  };
+
+  Parser.prototype.parseMatrix = function (env) {
+    var rows = [], row = [];
+    while (this.i < this.n) {
+      var t = this.peek();
+      if (t.t === 'cmd' && t.v === 'end') { this.i++; this.parseRawName(); break; }
+      if (t.t === 'amp') { this.i++; continue; }
+      if (t.t === 'cmd' && t.v === '\\') {
+        this.i++; rows.push(row); row = []; continue;
+      }
+      if (t.t === 'close') { this.i++; continue; }
+      var a = this.parseScripted();
+      if (a) row.push(a);
+    }
+    if (row.length) rows.push(row);
+    var del = { pmatrix: ['(', ')'], bmatrix: ['[', ']'], vmatrix: ['|', '|'], Bmatrix: ['{', '}'], matrix: ['', ''] }[env] || ['', ''];
+    return { t: 'mtable', rows: rows, open: del[0], close: del[1] };
+  };
+
+  function E(n) {
+    if (!n) return '';
+    switch (n.t) {
+      case 'mi':
+        if (n.fn) return '<mo>' + esc(n.v) + '</mo>';   // 函数名/算子名：正体 + 运算符间距（\cos x 不会粘成 cosx）
+        if (n.bold) return '<mi mathvariant="bold">' + esc(n.v) + '</mi>';
+        if (n.roman) return '<mi mathvariant="normal">' + esc(n.v) + '</mi>';
+        return '<mi>' + esc(n.v) + '</mi>';
+      case 'mn': return '<mn>' + esc(n.v) + '</mn>';
+      case 'mo': return n.stretchy ? '<mo stretchy="true">' + esc(n.v) + '</mo>' : '<mo>' + esc(n.v) + '</mo>';
+      case 'mtext': return '<mtext>' + esc(n.v) + '</mtext>';
+      case 'mspace': return '<mspace width="0.22em"/>';
+      case 'mrow': return '<mrow>' + n.items.map(E).join('') + '</mrow>';
+      case 'mfrac': return n.display ? '<mstyle displaystyle="true"><mfrac>' + E(n.num) + E(n.den) + '</mfrac></mstyle>' : '<mfrac>' + E(n.num) + E(n.den) + '</mfrac>';
+      case 'msqrt': return '<msqrt>' + E(n.item) + '</msqrt>';
+      case 'mroot': return '<mroot>' + E(n.base) + E(n.root) + '</mroot>';
+      case 'msub': return '<msub>' + E(n.base) + E(n.sub) + '</msub>';
+      case 'msup': return '<msup>' + E(n.base) + E(n.sup) + '</msup>';
+      case 'msubsup': return '<msubsup>' + E(n.base) + E(n.sub) + E(n.sup) + '</msubsup>';
+      case 'munder': return '<munder>' + E(n.base) + E(n.sub) + '</munder>';
+      case 'mover': return (n.accent ? '<mover accent="true">' : '<mover>') + E(n.base) + E(n.sup) + '</mover>';
+      case 'munderover': return '<munderover>' + E(n.base) + E(n.sub) + E(n.sup) + '</munderover>';
+      case 'mfenced':
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + n.items.map(E).join('') + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+      case 'mstyle':
+        var inner = n.item && n.item.t === 'mrow' ? n.item.items.map(function (x) { return style(x, n.style); }).join('') : style(n.item, n.style);
+        return '<mrow>' + inner + '</mrow>';
+      case 'mtable':
+        var rowsHtml = n.rows.map(function (r) {
+          return '<mtr>' + r.map(function (c) { return '<mtd>' + E(c) + '</mtd>'; }).join('') + '</mtr>';
+        }).join('');
+        var tbl = '<mtable>' + rowsHtml + '</mtable>';
+        if (!n.open && !n.close) return tbl;
+        return '<mrow><mo stretchy="true">' + esc(n.open) + '</mo>' + tbl + '<mo stretchy="true">' + esc(n.close) + '</mo></mrow>';
+    }
+    return '';
+  }
+
+  function style(n, st) {
+    if (!n) return '';
+    // 给一个子树里的字母加变体
+    function walk(x) {
+      if (!x) return x;
+      if (x.t === 'mi' && !x.fn && !x.roman) {
+        if (st === 'mathrm') return { t: 'mi', v: x.v, roman: true };
+        if (st === 'mathbf') return { t: 'mi', v: x.v, bold: true };
+        if (st === 'mathbb') return { t: 'mi', v: BB[x.v] || x.v, roman: true };
+        if (st === 'mathcal') return { t: 'mi', v: CAL[x.v] || x.v, roman: true };
+      }
+      if (x.items) return { t: x.t, items: x.items.map(walk), open: x.open, close: x.close };
+      if (x.num) return { t: x.t, num: walk(x.num), den: walk(x.den) };
+      if (x.base) return Object.assign({}, x, { base: walk(x.base), sub: walk(x.sub), sup: walk(x.sup) });
+      return x;
+    }
+    return E(walk(n));
+  }
+
+  function toMathML(latex, display) {
+    var p = new Parser(lex(latex));
+    var items = p.parseList(null);
+    var inner;
+    if (items.length === 1) inner = E(items[0]);
+    else inner = '<mrow>' + items.map(E).join('') + '</mrow>';
+    return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="' + (display ? 'block' : 'inline') + '">' + inner + '</math>';
+  }
+
+  return { version: '0.1.0', lex: lex, toMathML: toMathML, SYMBOLS: SYMBOLS };
+});
+
+</script>
+<script>
+/* loop-data.js */
+/* 由 ABC/scripts/build_loop.py 生成，改数据请改 loop.json / content/*.json 后重跑；不要手改本文件 */
+window.__LOOP_DATA__ = {"loop":{"schemaVersion":"0.1.0","id":"loop.projection-loss","title":"投影与信息损失","subtitle":"第一个跨项目闭环：MathMap 节点 × ABC 实验 × 变式题 × 掌握等级 × 能力验证","goal":"从一个问题出发——「一个圆从不同角度看，为什么会变成椭圆、甚至一条线段？一张影子能不能唯一确定物体？」——在五个实验里亲手操作，用 MathMap 的定义说出背后的数学，再用 24 道分级验证题拿到自己的掌握等级。","version":"0.1.0","date":"2026-12-28","source":{"mathmap":"math-map/data/defs.json（v1.36，216 定义）","abc":"ABC v0.7（A–I 九个实验）","note":"节点定义不复制，直接引用 MathMap 的 id；本闭环只新增「投影」概念作为缺口条目（def_gap_projection）"},"masteryLevels":[{"id":"L0","name":"未接触","desc":"没有接触过","evidence":"无"},{"id":"L1","name":"认识","desc":"能认出对象和名称","evidence":"选择题 / 名词识别"},{"id":"L2","name":"理解","desc":"能用自己的话或图解释","evidence":"解释题 / 预测题"},{"id":"L3","name":"运用","desc":"能解决标准问题","evidence":"计算题"},{"id":"L4","name":"推导","desc":"能推导结论或说明成立条件","evidence":"推导题 / 变换题"},{"id":"L5","name":"迁移","desc":"能解决未见过的变式与跨领域问题","evidence":"迁移题"},{"id":"L6","name":"创造","desc":"能构造新对象并接受检验","evidence":"开放构造题"}],"edgeTypes":[{"id":"definition","zh":"定义依赖","desc":"不掌握 A 就无法完整表述 B 的定义"},{"id":"proof","zh":"证明依赖","desc":"某条证明路径需要 A"},{"id":"compute","zh":"计算依赖","desc":"某种计算方法需要 A"},{"id":"intuition","zh":"直觉辅助","desc":"A 能显著帮助理解 B"},{"id":"practice","zh":"实践依赖","desc":"完成某项任务需要 A"},{"id":"alternative","zh":"替代关系","desc":"A 与 C 可以分别满足某项要求"},{"id":"analogy","zh":"类比关系","desc":"A 与 B 具有相似结构"},{"id":"generates","zh":"生成关系","desc":"A 经过某种操作产生 B"},{"id":"boundary","zh":"边界关系","desc":"某个条件失效导致结论不再成立"},{"id":"concept","zh":"概念依赖","desc":"理解 B 需要先有 A 这个一般概念（但不是 B 的定义要素）"}],"nodes":[{"id":"N01","mathmap":"def_204","name":"映射","why":"投影首先是一个映射：每个点映到唯一一个点。单射/满射/双射决定「能不能倒推」。","experiments":["G","I"],"edges":[],"tasks":["Q01","Q17"]},{"id":"N02","mathmap":"def_160","name":"笛卡尔坐标系","why":"有了坐标，几何上的「看」才能写成代数上的「乘一个矩阵」。","experiments":["A","C"],"edges":[{"to":"N03","type":"definition"},{"to":"N15","type":"definition"}],"tasks":["Q02"]},{"id":"N03","mathmap":"def_072","name":"三角函数","why":"圆 Γ(t)=(cos t, sin t)；投影后短半轴是 cos θ——三角函数的几何意义在这里第一次「看得见」。","experiments":["A","B"],"edges":[{"to":"N02","type":"definition"},{"to":"N04","type":"compute"}],"tasks":["Q03","Q04"]},{"id":"N04","mathmap":"def_073","name":"圆锥曲线","why":"椭圆就是圆在正交投影下的像；面积 $=\\pi\\lvert\\cos\\theta\\rvert$。","experiments":["A","C"],"edges":[{"to":"N03","type":"compute"}],"tasks":["Q05"]},{"id":"N05","mathmap":"def_208","name":"向量空间","why":"投影的定义域是 Rⁿ：能加、能数乘，才能谈线性。","experiments":["C","D","H"],"edges":[{"to":"N01","type":"concept"}],"tasks":["Q06"]},{"id":"N06","mathmap":"def_210","name":"线性组合（与张成）","why":"一个点的投影 = 它沿观察基的坐标 = 内积；叠加起来的线性组合仍然投到线性组合。","experiments":["D","H"],"edges":[{"to":"N05","type":"definition"}],"tasks":["Q07"]},{"id":"N07","mathmap":"def_212","name":"线性无关","why":"观察基必须是「独立的方向」；一旦相关，就有方向被重复计数。","experiments":["D","H"],"edges":[{"to":"N06","type":"definition"}],"tasks":["Q08"]},{"id":"N08","mathmap":"def_213","name":"基","why":"观察 = 选一组基；换观察方向 = 换基。","experiments":["C","D","H"],"edges":[{"to":"N07","type":"definition"}],"tasks":["Q09"]},{"id":"N09","mathmap":"def_214","name":"维数","why":"环境维度、内在维度、参数维度、观察维度——四个维数必须分开说，这是整个实验室的纪律。","experiments":["B","C","F","H"],"edges":[{"to":"N08","type":"definition"}],"tasks":["Q10","Q11"]},{"id":"N10","mathmap":"def_215","name":"线性映射（核与像）","why":"投影是线性映射：核 = 被压掉的方向；像 = 屏幕上能看到的全部。","experiments":["A","C","E","G","I"],"edges":[{"to":"N05","type":"definition"},{"to":"N01","type":"definition"}],"tasks":["Q12","Q13","Q14","Q24"]},{"id":"N11","mathmap":"def_012","name":"矩阵","why":"投影矩阵 P 就是一个 2×n 矩阵；PᵀP 是正交投影的判据。","experiments":["A","C","H"],"edges":[{"to":"N10","type":"definition"},{"to":"N08","type":"definition"}],"tasks":["Q15"]},{"id":"N12","mathmap":"def_216","name":"线性同构","why":"投影到更低维一定不是同构（除非没损失）；要「能倒推」就必须维数不降。","experiments":["G","I"],"edges":[{"to":"N10","type":"definition"}],"tasks":["Q16"]},{"id":"N13","mathmap":"def_078","name":"线性方程组解的结构","why":"秩–零化度：$\\dim\\ker P+\\mathrm{rank}\\,P=n$。投影丢了几维，一眼看出。","experiments":["A","C","F"],"edges":[{"to":"N10","type":"proof"},{"to":"N09","type":"proof"}],"tasks":["Q18"]},{"id":"N14","mathmap":"def_116","name":"泰勒 · 傅里叶级数","why":"投影不是只有几何那一种：傅里叶级数是把函数投到「各频率」上的投影，K 项截断就是丢掉高频。","experiments":["H"],"edges":[{"to":"N03","type":"compute"},{"to":"N08","type":"analogy"}],"tasks":["Q19","Q20","Q21","Q22","Q25"]},{"id":"N15","mathmap":null,"gap":true,"name":"投影（正交投影）","why":"MathMap v1.36 还没有「投影」这个词条（正文只在 def_004、def_090 里出现过）。这里给一个最小定义，等 MathMap 补条目后替换为真 id。","definition":"设 $W$ 是 $\\mathbb{R}^n$ 的子空间，$W^\\perp$ 是它的正交补。正交投影 $P_W$ 把 $v$ 写成 $v=P_Wv+(v-P_Wv)$，其中 $P_Wv\\in W$、$v-P_Wv\\in W^\\perp$。若 $b_1,\\dots,b_k$ 是 $W$ 的一组正交归一基，则 $P_Wv=(b_1\\cdot v)\\,b_1+\\cdots+(b_k\\cdot v)\\,b_k$。","experiments":["A","C","F","G","H","I"],"edges":[{"to":"N08","type":"definition"},{"to":"N10","type":"definition"}],"tasks":["Q23"]},{"id":"N16","mathmap":"def_209","name":"线性子空间","why":"核与像都是子空间——这是「核的维数」这个说法的前提。","experiments":["A","C"],"edges":[{"to":"N05","type":"definition"}],"tasks":[]}],"paths":[{"id":"P1","name":"科班路径","who":"想按教科书顺序把定义与证明补齐的人","goal":"从映射一路推到秩–零化度，再看傅里叶","timeHint":"约 4–6 小时（含实验）","stages":[{"title":"1 · 映射与坐标","nodes":["N01","N02"],"experiments":[],"tasks":["Q01","Q02"]},{"title":"2 · 向量空间到基","nodes":["N05","N06","N07","N08","N16"],"experiments":["D"],"tasks":["Q06","Q07","Q08","Q09"]},{"title":"3 · 线性映射、核与秩","nodes":["N10","N11","N12","N13","N09"],"experiments":["A","C"],"tasks":["Q12","Q13","Q14","Q15","Q16","Q18"]},{"title":"4 · 投影与几何","nodes":["N15","N03","N04"],"experiments":["A","C","E"],"tasks":["Q03","Q04","Q05","Q10","Q23"]},{"title":"5 · 函数空间里的投影：傅里叶","nodes":["N14"],"experiments":["H"],"tasks":["Q19","Q20","Q21","Q22","Q25"]},{"title":"6 · 迁移与构造","nodes":["N10","N15"],"experiments":["G","I"],"tasks":["Q11","Q17","Q24"]}]},{"id":"P2","name":"工程路径（实验先行）","who":"不想先读定义、想先动手看到现象的人","goal":"先做实验，遇到卡点再回 MathMap 查定义","timeHint":"约 3–5 小时","stages":[{"title":"1 · 先看：圆怎么变成椭圆、线段","nodes":["N03","N04"],"experiments":["A"],"tasks":["Q03","Q04","Q05"]},{"title":"2 · 再看：四维与三叶结","nodes":["N09","N02"],"experiments":["C","E"],"tasks":["Q10","Q11"]},{"title":"3 · 同一个影子能来自不同物体","nodes":["N01","N12","N05","N16"],"experiments":["G"],"tasks":["Q01","Q16","Q17"]},{"title":"4 · 丢掉的是什么","nodes":["N10","N13"],"experiments":["A","C"],"tasks":["Q12","Q13","Q14","Q18"]},{"title":"5 · 量的语言：基、矩阵、投影","nodes":["N08","N11","N15","N06","N07"],"experiments":["C"],"tasks":["Q02","Q06","Q07","Q08","Q09","Q15","Q23"]},{"title":"6 · 一个函数也是向量：傅里叶","nodes":["N14"],"experiments":["H"],"tasks":["Q19","Q20","Q21","Q22","Q25"]},{"title":"7 · 找方向：没有唯一答案","nodes":["N10","N15"],"experiments":["I"],"tasks":["Q24"]}]},{"id":"P3","name":"直觉捷径（半天）","who":"只想搞懂「投影丢什么」这个念头、不打算做全部题的人","goal":"只抓三句话：投影 = 丢方向；核 = 丢掉了哪个方向；维数 = 丢了几维","timeHint":"约 40 分钟","stages":[{"title":"1 · 做 A，拖滑块到 90°","nodes":[],"experiments":["A"],"tasks":["Q04"]},{"title":"2 · 做 G，看三个来源同一个影子","nodes":["N01"],"experiments":["G"],"tasks":["Q17"]},{"title":"3 · 读三个定义：线性映射、核、维数","nodes":["N10","N13","N09"],"experiments":[],"tasks":["Q12","Q18"]},{"title":"4 · 做 C，看绕两遍","nodes":[],"experiments":["C"],"tasks":["Q11"]},{"title":"5 · 有余力时：H 与 I","nodes":["N14"],"experiments":["H","I"],"tasks":["Q19","Q24","Q25"]}]}],"experiments":[{"id":"A","label":"A 圆 → 椭圆 / 线段","use":"看 $\\theta$ 从 $0^\\circ$ 到 $90^\\circ$，短半轴 $=\\lvert\\cos\\theta\\rvert$，$90^\\circ$ 压成线段"},{"id":"B","label":"B 螺旋线三视图","use":"同一个螺旋在三个方向看：圆 / 正弦 / 直线"},{"id":"C","label":"C 四维双频曲线","use":"八字的 4 维来源；在 (90°,90°) 处绕两遍、点对重合"},{"id":"D","label":"D 四维超立方体","use":"16 顶点 32 边在 2D 的投影"},{"id":"E","label":"E 三叶结投影","use":"交叉数随观察方向变，俯视时面积最大"},{"id":"F","label":"F 高维球切片","use":"$n$ 维球被 $x_n=h$ 切出 $(n-1)$ 维球，$r=\\sqrt{1-h^2}$"},{"id":"G","label":"G 一个投影，多个三维来源","use":"逆问题不唯一：三种 $z(s)$ 的 $xy$ 投影完全相同"},{"id":"H","label":"H 傅里叶曲线的高维来源","use":"$K$ 项部分和；能量保留、最大偏差、Gibbs 过冲"},{"id":"I","label":"I 自动寻找观察方向","use":"四个目标函数给出四个不同的最优方向"}],"tasks":[{"id":"Q01","node":"N01","level":"L2","type":"概念","q":"投影 $P\\colon\\mathbb{R}^2\\to\\mathbb{R}^2$ 把 $(x,y)$ 映到 $(x,0)$。它是单射吗？是满射吗？","accept":{"mode":"keywords","any":["不是单射","非单射","不单","不是满射","非满射","不满","既非单","既不是单"]},"a":"既不是单射也不是满射：核是 y 轴（(0,1) 与 (0,0) 都投到 (0,0)），像只是 x 轴。","hint":"两个不同的点会不会投到同一点？像是不是整个 R²？","exp":null},{"id":"Q02","node":"N02","level":"L2","type":"概念","q":"笛卡尔坐标系做的事，一句话是什么？把「几何的什么」翻译成「代数的什么」？","accept":{"mode":"keywords","any":["几何","点","曲线"],"all":[["方程","坐标","数"]]},"a":"把点/曲线这些几何对象翻译成有序数组或方程：曲线 $\\leftrightarrow$ 方程 $F(x)=0$ 的解集。","hint":"点 $\\to (x,y)$；曲线 $\\to$ ？","exp":null},{"id":"Q03","node":"N03","level":"L3","type":"计算","q":"单位圆 $\\Gamma(t)=(\\cos t,\\ \\sin t,\\ 0)$ 绕 $x$ 轴倾斜 $\\theta=60^\\circ$ 再正交投影到 $xy$ 平面。短半轴是多少？（填小数）","accept":{"mode":"number","value":0.5,"tol":0.01},"a":"$0.5$：短半轴 $=\\cos 60^\\circ=0.5$。长半轴恒为 $1$，面积 $=\\pi\\times0.5=1.5708$。","hint":"短半轴 $=\\lvert\\cos\\theta\\rvert$","exp":"A"},{"id":"Q04","node":"N03","level":"L2","type":"预测","q":"同一个圆，θ = 90° 时投影变成什么？（用 2–8 个字说形状）","accept":{"mode":"keywords","any":["线段","一条线","线段长2"]},"a":"线段：y 恒为 0，x 从 −1 到 1，长度 2，面积 0。","hint":"先做实验 A，把 θ 滑块拖到 90° 看。","exp":"A"},{"id":"Q05","node":"N04","level":"L2","type":"概念","q":"为什么倾斜的圆投影到平面上还是一个椭圆（而不是别的曲线）？","accept":{"mode":"keywords","any":["线性","仿射","缩放","压缩","压扁"]},"a":"投影是线性映射，它把圆 $x^2+y^2=1$ 变成 $\\dfrac{x'^2}{a^2}+\\dfrac{y'^2}{b^2}=1$ 的形式（一个方向长度不变，另一个方向乘 $\\lvert\\cos\\theta\\rvert$）：一个方向长度不变、另一个方向乘 |cos θ|——这是沿一个方向的均匀压缩，结果必是椭圆。","hint":"投影对每个坐标分量做了什么？","exp":"A"},{"id":"Q06","node":"N05","level":"L1","type":"概念","q":"向量空间 = 一个集合 + 两种运算。是哪两种？","accept":{"mode":"keywords","any":["加法","向量加法"],"all":[["数乘","乘数","标量乘"]]},"a":"向量加法（V×V→V）与数乘（K×V→V）。","hint":"八条公理都是为这两种运算立的。","exp":null},{"id":"Q07","node":"N06","level":"L2","type":"概念","q":"R² 里 v₁=(1,0)、v₂=(0,1)，它们的全部线性组合 a₁v₁+a₂v₂ 是什么集合？","accept":{"mode":"keywords","any":["整个","全体","所有","R²","R^2","平面","整个平面","全平面"]},"a":"整个 $\\mathbb{R}^2$：任何 $(x,y)=x\\,v_1+y\\,v_2$ 都能写出来（$\\{v_1,v_2\\}$ 张成 $\\mathbb{R}^2$）。","hint":"$\\mathrm{span}(v_1,v_2)$ 记作什么？","exp":null},{"id":"Q08","node":"N07","level":"L2","type":"概念","q":"$\\mathbb{R}^3$ 里的三个向量 $(1,0,0)$、$(0,1,0)$、$(1,1,0)$ 线性相关还是线性无关？为什么？","accept":{"mode":"keywords","any":["相关","线性相关"],"all":[["1,1,0","前两","v1+v2","v₁+v₂","相加","组合","第三"]]},"a":"线性相关：$(1,1,0)=(1,0,0)+(0,1,0)$，存在不全为零的系数使 a₁v₁+a₂v₂+a₃v₃ = 0。","hint":"第三个向量能不能被前两个拼出来？","exp":null},{"id":"Q09","node":"N08","level":"L2","type":"概念","q":"「观察 = 选一组基」——在实验 C 中，观察基 $\\alpha=\\beta=0^\\circ$ 和 $\\alpha=\\beta=90^\\circ$ 分别相当于选了哪两个坐标轴？","accept":{"mode":"keywords","any":["x 轴和 y 轴","x轴和y轴","x 轴与 y 轴","x轴与y轴","x,y","x 和 y","x与y","x 与 y","x、y","x轴和y轴","x,y 轴"]},"a":"当 $\\alpha=\\beta=0^\\circ$ 时选的是 $x$ 轴和 $y$ 轴，即 $b_1=(1,0,0,0)$，$b_2=(0,1,0,0)$，看到的是圆；当 $\\alpha=\\beta=90^\\circ$ 时选的是 $z$ 轴和 $w$ 轴，即 $b_1=(0,0,1,0)$，$b_2=(0,0,0,1)$，看到的是绕两遍的单位圆。","hint":"$b_1=(\\cos\\alpha,0,\\sin\\alpha,0)$，$b_2=(0,\\cos\\beta,0,\\sin\\beta)$：$\\alpha=0$ 时 $b_1$ 是什么？","exp":"C"},{"id":"Q10","node":"N09","level":"L2","type":"概念","q":"四维双频曲线 $\\Gamma(t)=(\\cos t,\\ \\sin t,\\ \\cos 2t,\\ \\sin 2t)$ 的环境维度、内在维度、参数维度、观察维度分别是几？（按顺序写四个数）","accept":{"mode":"keywords","any":["4,1,1,2","4、1、1、2","4 1 1 2","4，1，1，2","4, 1, 1, 2"],"alt":[["4","1","1","2"]]},"a":"环境 4、内在 1、参数 1、观察 2（另有 3D 辅助视窗时是 3）。","hint":"环境 = 它在哪个空间；内在 = 它自己能弯几个方向；参数 = 用几个自由参数生成；观察 = 呈现给用户的维度。","exp":"C"},{"id":"Q11","node":"N09","level":"L3","type":"计算","q":"四维双频曲线在 $\\alpha=\\beta=90^\\circ$ 处投影绕两遍，投影上的一点在 360 个采样里对应几个原像？（填整数）","accept":{"mode":"number","value":2,"tol":0.01},"a":"2 个：t 和 t+π 投到同一点（绕两遍）。","hint":"绕两遍 = 转 360° 把曲线走了两次。","exp":"C"},{"id":"Q12","node":"N10","level":"L2","type":"概念","q":"正交投影 $P$ 把 $\\mathbb{R}^3$ 投到 $xy$ 平面。它的核 $\\ker P$ 是什么？","accept":{"mode":"keywords","any":["z 轴","z轴","(0,0,1)","0,0,1","竖直","z 方向","z方向"]},"a":"$\\ker P=z$ 轴 $=\\{(0,0,z)\\}$：沿观察方向被压成一点的那条线；它的像 = XY 平面。","hint":"哪些点投过去变成 (0,0)？","exp":"A"},{"id":"Q13","node":"N10","level":"L3","type":"概念","q":"投影 $P\\colon\\mathbb{R}^3\\to\\mathbb{R}^2$ 的核是 $z$ 轴（1 维）。秩 $\\mathrm{rank}\\,P=$ ? 核的维数 $=$ ?（写成「秩x，核y」或「x, y」）","accept":{"mode":"keywords","any":["2,1","2、1","2 1","秩2","秩 2","秩为2","秩为 2","2, 1","2，1","秩=2，核=1","秩 2 核 1","rank2"],"alt":[["2","1"],["秩","2","核","1"]]},"a":"秩 $2$，核 $1$：像 $=xy$ 平面（2 维），被丢掉的只有 z 方向（1 维）；2 + 1 = 3。","hint":"像（image）是 XY 平面，几维？","exp":"A"},{"id":"Q14","node":"N10","level":"L4","type":"概念","q":"实验 G 里三个不同的三维来源投出同一个二维影子。用「核」解释：逆问题为什么不唯一？","accept":{"mode":"keywords","any":["核","kernel","不唯一","多解","差在 z","z 不同","z不同","z 方向"]},"a":"两个来源之差落在核里（沿 z 方向差一个函数），核非零 → 投影不是单射 → 同一个像有无穷多个原像。","hint":"Γ₁−Γ₂ 的 XY 分量全是 0，那它是什么方向上的向量？","exp":"G"},{"id":"Q15","node":"N11","level":"L4","type":"概念","q":"投影 $P\\colon\\mathbb{R}^3\\to\\mathbb{R}^2$（投到 $xy$ 平面）在标准基下的矩阵是几行几列？行列式是多少？","accept":{"mode":"keywords","any":["2×3","2x3","2*3","两行三列","2 行 3 列","2行3列"],"all":[["0","没有","无","不存在","非方阵","不是方阵"]]},"a":"$2\\times3$，不是方阵，没有行列式（$\\det$ 只对方阵有定义）——降维矩阵一定不是方阵，这正是「信息一定有损失」的代数表现。","hint":"输入 3 个坐标、输出 2 个坐标，矩阵行/列各由什么决定？","exp":"C"},{"id":"Q16","node":"N12","level":"L3","type":"概念","q":"线性同构在「维数」上必须满足什么条件？从 $\\mathbb{R}^4$ 投到 $\\mathbb{R}^2$ 能是线性同构吗？","accept":{"mode":"keywords","any":["不能","不是","不可能"],"all":[["维数","同维","4≠2","不相等","不同"]]},"a":"同构要求两个空间维数相同（$V\\cong W\\Rightarrow\\dim V=\\dim W$）。$\\mathbb{R}^4\\to\\mathbb{R}^2$ 不可能同构，所以一定有丢：核维数 $\\ge2$。","hint":"同构既是单射又是满射；维数掉了还单射得了吗？","exp":"G"},{"id":"Q17","node":"N01","level":"L5","type":"迁移","q":"给你一个二维影子，你能说「这就是它唯一的三维来源」吗？在实验 G 里说明理由（要提到核或 z 方向）。","accept":{"mode":"keywords","any":["不唯一","多解","不能唯一","无法唯一","无穷","很多","不是唯一","不能确定唯一","不唯一确定","无法唯一确定"],"all":[["核","z","z(s)","z 方向","kernel","自由度"]]},"a":"不唯一。同一个 $\\gamma(s)$ 配三种不同 $z(s)$（拱/波纹/帐篷）$\\to xy$ 投影完全相同；改 $z(s)$ 不改变投影，对应核方向上的自由度。","hint":"在实验 G 里换一下 Z 高度，看看 2D 画面变不变。","exp":"G"},{"id":"Q18","node":"N13","level":"L4","type":"计算","q":"线性映射 $T\\colon\\mathbb{R}^5\\to\\mathbb{R}^2$ 的秩为 $2$。由秩–零化度定理，核的维数是多少？（填整数）","accept":{"mode":"number","value":3,"tol":0.01},"a":"$\\dim\\ker T=5-2=3$。丢掉了 3 个方向。","hint":"$\\dim\\ker+\\mathrm{rank}=$ 定义域维数。","exp":"F"},{"id":"Q19","node":"N14","level":"L2","type":"概念","q":"傅里叶级数用哪一类函数去逼近一个周期函数？泰勒级数又用哪一类？","accept":{"mode":"keywords","any":["三角","sin","cos","正弦","余弦"],"all":[["多项式","幂","幂函数","泰勒多项式"]]},"a":"傅里叶：三角函数（$\\sin$、$\\cos$ 的叠加）；泰勒：多项式。两者都是用「无穷叠加」逼近函数——一个看周期，一个看局部。","hint":"傅里叶和 $\\sin$、$\\cos$ 有关；泰勒和 $x^n$ 有关。","exp":"H"},{"id":"Q20","node":"N14","level":"L3","type":"计算","q":"实验 H 里选「正方形（逐边匀速）」、$K=1$ 时，能量保留约多少百分比？（填数字，如 98.6）","accept":{"mode":"number","value":98.55,"tol":0.3},"a":"约 $98.55\\%$；$K=4$ 时 $99.97\\%$，$K=8$ 时 $99.996\\%$。","hint":"面板「能量保留」一格直接读；$K=1$ 只有第 1 个谐波。","exp":"H"},{"id":"Q21","node":"N14","level":"L4","type":"计算","q":"实验 H 里心形轮廓取 $K=4$ 时最大偏差约为 $0$。这说明心形有什么特别之处？","accept":{"mode":"keywords","any":["4 个","四个","4个","有限","只有","1,2,3,4","1、2、3、4","四项","4 项","不是无穷"]},"a":"心形只有 k=1,2,3,4 四个非零谐波，所以 4 项就精确 regenerate——不是所有轮廓都需要无穷项。","hint":"它的谐波能量表在 $K=4$ 之后还有非零项吗？","exp":"H"},{"id":"Q22","node":"N14","level":"L5","type":"迁移","q":"实验 H 里选「正方形（按角匀速·方波）」$K=4$，部分和会在四个角上冲出去。此时图形离原点最远的距离（最大半径）约是多少？（填小数，已知原正方形角点半径是 $\\sqrt2\\approx1.414$）","accept":{"mode":"number","value":1.606,"tol":0.02},"a":"$\\approx1.606$，大于正方形的角点半径 $\\sqrt2\\approx1.414$：这是 Gibbs 过冲；$K$ 再大也只是把过冲挤得更窄，不会消失。","hint":"读实验 H 里最大半径，或在纸上找 K=4 时的部分和峰值。","exp":"H"},{"id":"Q23","node":"N15","level":"L4","type":"证明","q":"为什么正交投影 $P$ 一定满足 $\\lVert Pv\\rVert\\le\\lVert v\\rVert$（投影不增距离）？试着用「勾股」或「正交补」说一句。","accept":{"mode":"keywords","any":["勾股","垂直","正交","平方和","非负","⊥"],"all":[["勾股","垂直","正交","⊥","平方和"]]},"a":"$v=Pv+(v-Pv)$，后一项 $\\perp Pv$，所以 $\\lVert v\\rVert^2=\\lVert Pv\\rVert^2+\\lVert v-Pv\\rVert^2\\ge\\lVert Pv\\rVert^2$。","hint":"把 v 拆成「在平面里的部分」和「垂直于平面的部分」。","exp":"G"},{"id":"Q24","node":"N10","level":"L6","type":"创造","q":"构造一条与实验 G 不同的三维曲线 $\\Gamma(s)$，使它在 $xy$ 平面上的投影与某个已知轮廓 $\\gamma$ 完全相同，并说出你的构造为什么成立（写出 z(s) 或思路即可）。","accept":{"mode":"manual"},"a":"任取轮廓 $\\gamma(s)=(x(s),y(s))$，令 $\\Gamma(s)=(x(s),y(s),z(s))$，$z(s)$ 任意（如 $\\sin 3s$、$s$、$0$）$\\to xy$ 投影恒为 $\\gamma$。为什么成立：投影只读取前两个坐标，z 是核方向上的自由分量。","hint":"投影丢的是哪个方向？把那个方向上的东西随便改。","exp":"G"},{"id":"Q25","node":"N14","level":"L6","type":"创造","q":"在实验 H 里，默认「按能量选 K 项」。请说出一种「不用能量、也能挑谐波」的办法，并说明它在什么情况下会选得更好或更差。","accept":{"mode":"manual"},"a":"例：按阶 k=1..K（低通）——对光滑曲线好，对带角点的方波差（正方形按阶 K=2 时会选到能量为 0 的偶次谐波，几乎没改进）；也可以按「最大偏差下降最多」贪心选，或直接做最优子集搜索。没有唯一正确答案；关键是说清代价（偏差、项数、过冲）。","hint":"页面上有「按阶 k=1..K」按钮，先对比一下两种选法的差值。","exp":"H"}]},"defs":{"def_204":{"key":"映射","d":"映射 f: X → Y 是对每个 x ∈ X 指定唯一元素 f(x) ∈ Y 的对应。X 称定义域，Y 称陪域，f(X) = {f(x) : x ∈ X} 称值域。f 为单射若 f(x₁) = f(x₂) ⇒ x₁ = x₂；为满射若 f(X) = Y；为双射若既单又满，此时存在唯一逆映射 f⁻¹: Y → X。映射的复合满足结合律。","e":"给每个输入恰好指定一个输出的规则；函数就是把输入输出都限定成数的映射。","t":"两个有限集之间存在双射当且仅当它们基数相等；无限集的基数比较也用单射/双射定义（Cantor–Bernstein–Schröder 定理）。函数、线性变换、群同态都是附加了保结构条件的映射。","s":["Halmos《Naive Set Theory》§8","Munkres《Topology》§2"],"w":"「函数」只是映射的特例；把定义域、陪域从数推广到任意集合，才能谈集合的等势、线性变换与群同态。","l":"每个输入必须有唯一输出，且所有输出在陪域里；多对一允许，一对多不允许。单射、满射、双射是三种互相独立（双射除外）的条件；去掉「唯一」只剩关系。"},"def_160":{"key":"笛卡尔坐标系","d":"笛卡尔坐标系是在仿射空间上选定原点与基后所得的仿射同构，把点 P 对应到坐标组 (x₁, …, xₙ)。在此对应下，曲线成为方程 F(x) = 0 的解集，几何对象与代数方程互为翻译，坐标环与点集的反变对应由此成立。","e":"给平面或空间的每个点配上一组数。","t":"在该对应下直线对应一次方程、圆锥曲线对应二次方程；代数的运算与几何的作图互为对偶，解析几何的全部方法建立在这一次同构之上。","s":["Descartes《几何学》(La Géométrie, 1637) 第一卷","Klein《数学在19世纪的发展》第 1 章"],"w":"它把「图形」翻译成「方程」，几何问题变成代数问题。","l":"坐标依赖原点与坐标轴的选择；换坐标系，方程变但对象不变。"},"def_072":{"key":"三角函数","d":"在单位圆上，角 θ 的终边与圆的交点坐标为 (cos θ, sin θ)。由此得 sin²θ + cos²θ = 1；一般形式 y = A sin(ωx + φ) + k，振幅 |A|、角频率 ω、周期 2π/|ω|、初相 φ。","e":"用单位圆上一点的角度记录方向，得到 sin、cos 等周期函数。","t":"和差角公式 sin(α ± β) = sin α cos β ± cos α sin β 是全部三角恒等式的源头：令 β = α 得二倍角，相除得 tan 形式，相加相减得和差化积。","s":["人教A版必修一·三角函数","Rudin《数学分析原理》第 8 章"],"w":"旋转、波、周期现象都要一个「角度 → 比值」的翻译器。","l":"弧度与角度的单位不能混用；tan 在 90° 处没有定义。"},"def_073":{"key":"圆锥曲线","d":"平面上由一般二次方程 Ax² + Bxy + Cy² + Dx + Ey + F = 0 确定的点集。按判别式 B² − 4AC 的符号分为椭圆型（<0）、抛物型（=0）、双曲型（>0）；非退化时分别是椭圆、抛物线、双曲线。统一刻画是「到焦点距离与到准线距离之比为 e」：e<1 椭圆、e=1 抛物线、e>1 双曲线。","e":"平面截圆锥得到的曲线：圆、椭圆、抛物线、双曲线。","t":"在射影平面上所有非退化圆锥曲线彼此等价——它们是同一个对象在不同仿射切片下的样子。这就是「圆、椭圆、抛物线、双曲线本是同族」的确切含义。","s":["人教A版选择性必修一·圆锥曲线","Cox, Little, O'Shea《Ideals, Varieties, and Algorithms》第 1 章"],"w":"行星轨道、抛体、反射镜的形状都是它们；一个二次方程就能涵盖。","l":"分类看判别式 B² − 4AC；退化情形（点、直线、两相交线）也满足二次方程。"},"def_208":{"key":"向量空间","d":"域 K 上的向量空间是集合 V 连同加法 V×V→V 与数乘 K×V→V，满足：加法交换律 u+v=v+u；结合律 (u+v)+w=u+(v+w)；存在零向量 0 使 v+0=v；每个 v 有负元 −v 使 v+(−v)=0；数乘相容 a(bv)=(ab)v；单位律 1·v=v；分配律 a(u+v)=au+av 与 (a+b)v=av+bv。K=ℝ 时称实向量空间，K=ℂ 时称复向量空间。","e":"能做向量加法与数乘、并满足八条运算规则的集合。","t":"向量空间由基与维数完全刻画：有限维空间 V 有基 v₁,…,vₙ，则 V≅Kⁿ。W⊆V 对加法与数乘封闭则是子空间；保持这两种运算的映射是线性映射。","s":["Axler《Linear Algebra Done Right》§1.A","Strang《Introduction to Linear Algebra》§2.1"],"w":"把平面、多项式、矩阵与函数放进同一个框架：凡满足八条公理的都可当向量算，线性代数才不只管箭头。","l":"没有内积就没有长度与角度；没有基与维数，抽象定义无法计算。标量域必须固定，换域（如实数换复数）会改变线性相关性与维数。"},"def_210":{"key":"线性组合","d":"向量空间 V 中有限个向量 v₁,…,vₖ 的线性组合是 a₁v₁+⋯+aₖvₖ，其中 aᵢ∈K；这些向量的全体线性组合记作 span(v₁,…,vₖ)。","e":"把若干向量分别乘上标量再相加。","t":"线性组合的全体构成 V 的子空间；若 V 的子空间 W 含 v₁,…,vₖ，则它含这些向量的一切线性组合。","s":["Axler《Linear Algebra Done Right》§2.A","Strang《Introduction to Linear Algebra》§1.2"],"w":"它是线性代数「只做两种运算」的具体形式；线性相关、张成与基都由它定义。","l":"只允许有限个向量的组合；无限和需要收敛等额外概念，不能在纯代数意义下任意使用。系数必须来自同一个标量域。"},"def_212":{"key":"线性无关","d":"向量组 v₁,…,vₖ 称为线性无关，若 a₁v₁+⋯+aₖvₖ=0（aᵢ∈K）蕴含 a₁=⋯=aₖ=0；否则称线性相关。单个非零向量线性无关，含零向量的向量组一定线性相关。","e":"没有任何一个向量能由其余向量拼出来，没有多余成员。","t":"向量组线性无关当且仅当其中每个向量都不能由其余向量线性组合表示；在 n 维空间中，任意多于 n 个向量的向量组必线性相关。","s":["Axler《Linear Algebra Done Right》§2.A","Strang《Introduction to Linear Algebra》§3.1"],"w":"无关组没有冗余，是坐标唯一的保证；基就是「张成 + 无关」的向量组。","l":"线性无关是整组向量的性质，不是单个向量的性质；无关组去掉部分仍无关，但加入向量后可能变成相关。"},"def_213":{"key":"基","d":"向量空间 V 的基是满足两个条件的向量组 B：B 线性无关，且 V=span(B)。","e":"既能拼出整个空间、又不含多余向量的那一组向量。","t":"基定理：有限维空间 V 的任意两组基含相同个数的向量，这个数称为 dim V；V 的每个向量表成基向量的线性组合的方式唯一，系数称为该基下的坐标。","s":["Axler《Linear Algebra Done Right》§2.B","Strang《Introduction to Linear Algebra》§3.3"],"w":"有了基，抽象向量变成坐标列，线性映射变成矩阵，所有计算才落地。","l":"基不唯一，坐标随基改变；不是每个向量空间都有有限基（如多项式空间）；基的排列次序不同，坐标排列也不同。"},"def_214":{"key":"维数","d":"向量空间 V 的维数 dim V 是它的任意一组基的势；约定零空间 {0} 的维数为 0。若 dim V=n，称 V 为 n 维向量空间。","e":"空间至少需要几个独立方向才能撑起来。","t":"维数是同构不变量：同构的空间维数相同；n 维空间 V 与 Kⁿ 同构，n 维空间中线性无关组至多有 n 个向量，任意 n+1 个向量线性相关。","s":["Axler《Linear Algebra Done Right》§2.B","丘维声《高等代数》§4.3"],"w":"把空间分成 n 维与无限维，才能判断线性映射的单满与方程组的自由度。","l":"维数依赖标量域（ℂ 看作 ℝ 上空间时维数翻倍）；Hausdorff 维数与这里的线性维数不是同一个概念；无穷维空间要用基的势或 Hilbert 维数等语言。"},"def_215":{"key":"线性映射","d":"同一域 K 上向量空间 V, W 之间的映射 T: V→W 称为线性映射，若对一切 u, v∈V 与 a∈K 有 T(u+v)=T(u)+T(v) 与 T(a u)=a T(u)。T 的核 ker T={v∈V: T(v)=0}，像 im T=T(V)={T(v): v∈V}。","e":"先相加再映射与先映射再相加结果相同，数乘同理。","t":"线性映射由其在一组基上的取值唯一确定；dim V=dim ker T+dim im T（秩–零化度定理）。选定基后，线性映射唯一对应一个矩阵，复合对应矩阵乘法。","s":["Axler《Linear Algebra Done Right》§3.A","Strang《Introduction to Linear Algebra》§7.1"],"w":"线性代数的主角是线性映射而不是矩阵；矩阵只是它在选定基下的坐标。","l":"必须保持两种运算且定义域、陪域是同一标量域上的向量空间；平移 T(x)=x+b（b≠0）不是线性映射。"},"def_012":{"key":"矩阵","d":"m×n 矩阵是线性映射 A: Kⁿ → Kᵐ 在给定基下的坐标表示；矩阵乘法对应映射的复合。行列式 det A 是「体积缩放因子」，带符号。","e":"把一组线性关系的系数排成的数表。","t":"可逆 ⇔ det A ≠ 0 ⇔ 秩为 n ⇔ 零空间只有零向量。相似变换 A ↦ P⁻¹AP 不改变特征多项式。","s":["Horn & Johnson《Matrix Analysis》","丘维声《高等代数》"],"w":"许多个方程同时处理太啰嗦；把系数一次排好，解方程组就变成对表做运算。","l":"矩阵本身不是线性变换，是变换在某个基下的坐标；换基，矩阵变，变换不变。"},"def_216":{"key":"线性同构","d":"线性映射 T: V→W 称为线性同构，若它作为映射是双射；此时逆映射 T⁻¹: W→V 也是线性映射。存在同构的两个空间记作 V≅W。","e":"一一对应的线性映射，可以原样倒推。","t":"同一域上的两个有限维向量空间同构当且仅当维数相等；线性映射 T 是同构当且仅当 ker T={0} 且 im T=W。同构保持线性组合、线性无关性、张成与维数。","s":["Axler《Linear Algebra Done Right》§3.D","丘维声《高等代数》§5.2"],"w":"这是两个空间「一样」的严格说法；选定基后，任何 n 维空间同构于 Kⁿ，所以只需研究 Kⁿ 上的矩阵。","l":"同构必须同时单射与满射；单射线性映射不一定是同构（若陪域大于像）；无限维空间中单射不满射可以同时发生，例如右移算子。"},"def_078":{"key":"线性方程组解的结构","d":"Ax = b 的解集是「特解 + 齐次解空间」：x = x₀ + ker A。ker A 的维数 = n − rank A（秩–零化度定理）。","e":"线性方程组的解 = 一个特解 + 齐次解空间里的任意向量。","t":"Rank–Nullity：dim ker A + rank A = n。相容性判据：rank A = rank [A|b]。这两个结论一起把「解的解构」完全说清，不需要再分类讨论。","s":["Strang《Linear Algebra》第 3 章","Horn & Johnson《Matrix Analysis》"],"w":"解不止一个时，必须说清「所有解长什么样」而不是只给一个。","l":"有解判据是 rank A = rank [A|b]；解的唯一性看零空间是否为零。"},"def_116":{"key":"泰勒 · 傅里叶级数","d":"泰勒级数用多项式逼近（局部），傅里叶级数用三角函数逼近（整体周期）。两者都是「无穷嵌套」的极限形式。","e":"用无穷次多项式或三角函数的叠加来精确表示函数。","t":"泰勒要求解析性，傅里叶只要求可积——所以傅里叶级数适用的函数多得多，但收敛方式更微妙（Gibbs 现象）。","s":["Rudin《数学分析原理》第 8 章","Stein & Shakarchi《Fourier Analysis》"],"w":"任何「好」函数都能拆成简单积木——这是数值近似与信号处理的理论基础。","l":"泰勒要求解析性，傅里叶只要求可积；所以傅里叶适用的函数多得多，但边界上会出现 Gibbs 振荡。"},"def_209":{"key":"线性子空间","d":"向量空间 V 的非空子集 W 称为线性子空间，若对任意 u, v∈W 与 a∈K 有 u+v∈W、a u∈W。等价地，W 含 0 且对线性组合封闭。{0} 与 V 本身是平凡子空间。","e":"向量空间里对加法和数乘都封闭的那部分。","t":"子空间的交与和仍是子空间：U+W={u+w: u∈U, w∈W}，且 dim(U+W)=dim U+dim W−dim(U∩W)。有限维时，子空间的维数不超过 V 的维数。","s":["Axler《Linear Algebra Done Right》§1.C","丘维声《高等代数》§4.1"],"w":"解空间、特征空间与张成空间都是子空间；把对象归到子空间，才能用维数计数。","l":"必须是同一向量空间中的子集且含零向量；不过原点的仿射子空间不是线性子空间。数域须与母空间一致。"}}};
+window.__LOOP_CONTENT__ = {"N10":{"schemaVersion":"0.1.0","node":"N10","mathmap":"def_215","title":"线性映射（核与像）","status":"draft","statusNote":"样板 · 待审：先看内容密度与口吻，确认后再铺其余 15 个节点","updated":"2026-12-30","sectionOrder":["intuition","explain","example","hands","practice","check"],"intuition":"投影是一台「压扁」的机器：它把整个空间沿某个方向压到一张平面上。被压掉的那个方向，就是它的核；压完后还能看到的部分，就是它的像。","explain":[{"h":"先看一个现象","p":"在实验 A 里，把圆所在的平面绕 $x$ 轴转到 $90^\\circ$，圆被压成了一条线段——整个 $y$ 方向不见了。在实验 C 里，把四维双频曲线的观察角度拖到 $(90^\\circ,90^\\circ)$，同一条曲线在平面上绕两遍，每个平面点都有两个原像。两个现象背后是同一件事：线性映射会把某些方向压成零，其余方向照常保留。"},{"h":"为什么叫「线性」","p":"一个映射 $T$ 叫线性，如果它只做两件事：先加后映等于先映后加，$T(u+v)=T(u)+T(v)$；先数乘后映等于先映后数乘，$T(a u)=a\\,T(u)$。这两条一立，原点必须固定（$T(0)=0$），直线映成直线，平行等距的格子映过去还是平行等距的格子。所以「线性」不指图像是一条直线，而指它不弯曲、不移位。"},{"h":"核与像：丢掉多少，留下多少","p":"因为 $T$ 是线性的，所有被压成 $0$ 的向量构成一个子空间，叫核 $\\ker T$；所有能映出来的向量也构成一个子空间，叫像 $\\operatorname{im} T$。核的维数是丢掉的信息量，像的维数是留下的信息量，两者加起来正好是定义域的维数：$\\dim\\ker T+\\dim\\operatorname{im} T=\\dim V$。投影到 $xy$ 平面时，核是 $z$ 轴（1 维），像是 $xy$ 平面（2 维），$1+2=3$。"},{"h":"投影是线性映射里特殊的一种","p":"一般的线性映射未必「投两次还是自己」。正交投影满足 $P^2=P$：投到平面上再投一次，点不动了。而且它把点往平面上送时走的是最短的路——沿垂直于平面的方向。于是核与像还多一层关系：核正好是像的正交补，核的方向垂直于屏幕。"},{"h":"三个容易混的地方","p":"第一，平移不是线性映射：$(x,y)\\mapsto(x+1,y)$ 把原点挪走了，$T(0)\\ne 0$。第二，有核不代表「坏了」：投影的核是必须的，丢掉的正好是不需要的方向；只有想倒推回去时，核非零才意味着不唯一。第三，核是零空间 $\\{0\\}$ 时映射是单射、能倒推；核越大，一个像点对应的原像越多——这正是实验 G 里三个三维来源投出同一个影子的原因。"}],"example":{"title":"例：投影 $P(x,y,z)=(x,y,0)$","q":"把 $P$ 写成矩阵；求它的核与像；验证 $P^2=P$。","steps":["矩阵：$P\\begin{pmatrix}x\\\\y\\\\z\\end{pmatrix}=\\begin{pmatrix}1&0&0\\\\0&1&0\\end{pmatrix}\\begin{pmatrix}x\\\\y\\\\z\\end{pmatrix}=\\begin{pmatrix}x\\\\y\\\\0\\end{pmatrix}$。","核：解 $P(x,y,z)=(0,0,0)$，得 $x=0$、$y=0$，$z$ 任意。所以 $\\ker P=\\{(0,0,z):z\\in\\mathbb{R}\\}$，就是 $z$ 轴，维数 1。","像：输出形如 $(x,y,0)$，正好是 $xy$ 平面，维数 2。$1+2=3$，秩–零化度成立。","验证 $P^2=P$：$P(P(x,y,z))=P(x,y,0)=(x,y,0)=P(x,y,z)$。","几何读法：被压掉的是 $z$ 方向；$xy$ 平面里每个点 $(x,y,0)$ 的原像是整条竖直线 $\\{(x,y,z):z\\in\\mathbb{R}\\}$——一条线压成一个点。"],"answer":"矩阵 $\\begin{pmatrix}1&0&0\\\\0&1&0\\end{pmatrix}$；核是 $z$ 轴；像是 $xy$ 平面；$P^2=P$。"},"counterexample":{"title":"反例：$T(x,y)=(x,y+1)$ 不是线性映射","p":"$T(0,0)=(0,1)\\ne(0,0)$，原点没被固定。也可直接验：$T(1,0)+T(0,1)=(1,1)+(0,2)=(1,3)$，而 $T((1,0)+(0,1))=T(1,1)=(1,2)$，两者不等——先加后映与先映后加不一样。平移会把整个格子挪走，不满足线性；投影的核⟂像这种结构，对一般线性映射也不成立（只有正交投影才有）。"},"hands":[{"exp":"A","preset":"A_90","title":"把圆拖到 90° 压成线段","see":"短半轴随着 $\\theta$ 变成 0。此时被压掉的是倾斜出来的那个方向——它就是核的方向；除 $x$ 轴外，整个平面都被压到了 $x$ 轴上。"},{"exp":"C","preset":"C_twice","title":"四维双频在 (90°,90°) 绕两遍","see":"同一个平面点由 $t$ 与 $t+\\pi$ 两个原像共同投出：核非零 $\\Rightarrow$ 多对一。对比 $(0^\\circ,0^\\circ)$ 的单位圆：一圈一个原像，那里是单射。"},{"exp":"G","preset":null,"title":"三个三维来源，一个二维影子","see":"三种不同 $z(s)$ 的曲线在 $xy$ 平面上投影完全相同。差在 $z$ 方向——这正是核方向上的自由度；换 $z(s)$ 不改变投影。"}],"practice":[{"id":"D10-1","type":"判断","q":"线性映射一定把零向量映到零向量吗？（是 / 否）","accept":{"mode":"keywords","any":["是","一定","必须","会"]},"a":"是。由 $T(0)=T(0\\cdot 0)=0\\cdot T(0)=0$；或 $T(0)=T(0+0)=T(0)+T(0)$，两边减去 $T(0)$ 也得 $T(0)=0$。","explain":"取 $a=0$ 代入数乘那条 $T(av)=aT(v)$ 立刻得 $T(0)=0$。所以「平移」一定不是线性映射。"},{"id":"D10-2","type":"填空","q":"投影 $P(x,y,z)=(x,y,0)$ 的核是什么？（写出点的形式或名字）","accept":{"mode":"keywords","any":["z 轴","z轴","z 方向","z方向","(0,0,z)","0,0,z","{(0,0,z)}","竖直"]},"a":"$\\ker P=\\{(0,0,z):z\\in\\mathbb{R}\\}$，即 $z$ 轴。","explain":"被压成 $(0,0,0)$ 的点要满足 $x=0$、$y=0$；$z$ 不受限制。"},{"id":"D10-3","type":"判断","q":"把每个向量加上 $(1,0)$ 的平移，是线性映射吗？（是 / 不是）","accept":{"mode":"keywords","any":["不是","否","非","不"]},"a":"不是。$(0,0)\\mapsto(1,0)\\ne(0,0)$，原点没被固定；也可验加法不保持。","explain":"线性的第一条检验永远是 $T(0)=0$。"}]}};
+
+</script>
+<script>
+/* app.js */
+/* app.js — 「投影与信息损失」闭环页面（无第三方库；所有函数在调用前定义）
+ * 依赖：LoopGrade（core/loop-grade.js）、window.__LOOP_DATA__（由 build_loop.py 生成）
+ *
+ * 闭环 = 找路径 → 看节点（MathMap 定义 + 做实验）→ 做验证题 → 得到掌握等级与缺口。
+ * 证据（每题作答/是否通过）只存在本机 localStorage，可导出/导入 JSON。
+ */
+(function () {
+  'use strict';
+  var LG = window.LoopGrade;
+  var MF = window.MathFmt;
+  var DATA = window.__LOOP_DATA__ || { loop: null, defs: {} };
+  var LOOP = DATA.loop, DEFS = DATA.defs || {};
+  var CONTENT = window.__LOOP_CONTENT__ || {};   // nodeId -> 五段式内容（content/N*.json）
+  var STORE_KEY = 'abc-loop-projection-loss-v1';
+  var LINKS = {
+    // 维度实验室（带 hash 直达实验）与数学地图；单文件构建时由 build_loop.py 改写相对路径
+    lab: 'dimension-lab.html',
+    map: 'https://shenhunyan.github.io/math-map/math-map.html'   /* math-map 线上 Pages；归 math-map 自己发布，ABC 不复制它的单文件 */
+  };
+  var EXP_ZH = {};
+  (LOOP.experiments || []).forEach(function (e) { EXP_ZH[e.id] = e.label; });
+  var NODE_BY_ID = {};
+  LOOP.nodes.forEach(function (n) { NODE_BY_ID[n.id] = n; });
+  var TASK_BY_ID = {};
+  LOOP.tasks.forEach(function (t) { TASK_BY_ID[t.id] = t; });
+  var EDGE_ZH = {};
+  (LOOP.edgeTypes || []).forEach(function (e) { EDGE_ZH[e.id] = e.zh; });
+
+  var S = {
+    tab: 'path',
+    path: 'P1',
+    results: {},      // taskId -> {answer, pass, mode, matched, ts}
+    openAnswers: {},  // taskId -> bool
+    filter: 'all',    // tasks 视图过滤：all / todo / pass / fail
+    nodeOpen: null,
+    nodeView: null,   // 正在学习页里看的节点 id（null = 看节点总表）
+    practice: {}      // 小练作答： pid -> {answer, pass, detail}
+  };
+
+  /* ---------- 小工具 ---------- */
+  function el(id) { return document.getElementById(id); }
+  /* 文本 → HTML：$...$ 里的 LaTeX 排成课本风格的行内公式（MathML），其余部分照常转义 */
+  function mtext(s) {
+    var t = String(s === undefined || s === null ? '' : s);
+    if (t.indexOf('$') < 0) return esc(t);
+    var parts = t.split('$'), out = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) out += esc(parts[i]);
+      else if (parts[i].trim()) out += '<span class="iminl">' + MF.toMathML(parts[i], false) + '</span>';
+      else out += '$';
+    }
+    return out;
+  }
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) { var d = JSON.parse(raw); if (d && typeof d === 'object') { S.results = d.results || {}; if (d.path) S.path = d.path; if (d.practice) S.practice = d.practice; } }
+    } catch (e) { /* 无 localStorage 或 JSON 坏 → 从空开始 */ }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ results: S.results, path: S.path, practice: S.practice, v: 2 })); } catch (e) {}
+  }
+  function labLink(expId, preset) { return LINKS.lab + '#' + expId + (preset ? '/' + encodeURIComponent(preset) : ''); }
+  /* 同时带 ?d= 与 #d/：预览面板里 hash 偶尔丢，MathMap 的引导脚本认 ?d= 兜底 */
+  function mapLink(mathmapId) { return LINKS.map + '?d=' + encodeURIComponent(mathmapId) + '#d/' + encodeURIComponent(mathmapId); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) : 0; }
+
+  function mastery() { return LG.computeMastery(LOOP, S.results); }
+  function passedCount() { var c = 0; LOOP.tasks.forEach(function (t) { if (S.results[t.id] && S.results[t.id].pass) c++; }); return c; }
+  function passedTasks() { var o = {}; LOOP.tasks.forEach(function (t) { o[t.id] = !!(S.results[t.id] && S.results[t.id].pass); }); return o; }
+
+  /* 一个节点在「当前路径」里是否完成：它挂的所有题都通过 */
+  function nodeDone(nodeId) {
+    var n = NODE_BY_ID[nodeId];
+    if (!n || !(n.tasks || []).length) return false;
+    for (var i = 0; i < n.tasks.length; i++) {
+      var r = S.results[n.tasks[i]];
+      if (!r || !r.pass) return false;
+    }
+    return true;
+  }
+
+  /* ---------- 渲染：学习路径 ---------- */
+  function renderPath() {
+    var path = LOOP.paths.filter(function (p) { return p.id === S.path; })[0] || LOOP.paths[0];
+    var html = '';
+    html += '<div class="panel">';
+    html += '<h2>选一条路走（三条路通往同一个地方，不是谁比谁正统）</h2>';
+    html += '<div class="pathbtns">';
+    LOOP.paths.forEach(function (p) {
+      var all = {}, total = 0, done = 0;
+      p.stages.forEach(function (st) { st.tasks.forEach(function (tid) { if (!all[tid]) { all[tid] = 1; total++; if (S.results[tid] && S.results[tid].pass) done++; } }); });
+      html += '<button type="button" class="pathbtn' + (p.id === path.id ? ' on' : '') + '" data-path="' + esc(p.id) + '">' +
+        '<b>' + esc(p.name) + ' <span class="tag">' + done + '/' + total + ' 题</span></b>' +
+        '<span>' + esc(p.who) + '</span>' +
+        '<span>' + esc(p.timeHint) + '</span></button>';
+    });
+    html += '</div>';
+    html += '<p class="muted">这条路的终点：' + esc(path.goal) + '。做完一格，该格变绿；每格都能点进节点看定义、点进实验亲手拖。</p>';
+    html += '</div>';
+
+    html += '<div class="grid2">';
+    html += '<div>' + path.stages.map(function (st, si) {
+      var allDone = st.tasks.length > 0 && st.tasks.every(function (tid) { return S.results[tid] && S.results[tid].pass; });
+      var doneN = st.tasks.filter(function (tid) { return S.results[tid] && S.results[tid].pass; }).length;
+      var h = '<div class="stage' + (allDone ? ' done' : '') + '">';
+      h += '<h4>' + esc(st.title) + ' <span class="tag ' + (allDone ? 'ok' : '') + '">' + doneN + '/' + st.tasks.length + '</span></h4>';
+      if (st.nodes.length) {
+        h += '<div>节点：' + st.nodes.map(function (nid) {
+          var n = NODE_BY_ID[nid];
+          return '<a class="tag b" href="#nodes/' + esc(nid) + '" data-goto-node="' + esc(nid) + '" style="text-decoration:none">' + esc(n.name) + '</a>';
+        }).join('') + '</div>';
+      }
+      if (st.experiments.length) {
+        h += '<div class="links">';
+        st.experiments.forEach(function (eid) {
+          h += '<a class="exp" href="' + esc(labLink(eid)) + '" target="_blank" rel="noopener">做实验 ' + esc(eid) + ' · ' + esc(EXP_ZH[eid] || '') + ' ↗</a>';
+        });
+        h += '</div>';
+      }
+      if (st.tasks.length) {
+        h += '<div class="links">';
+        st.tasks.forEach(function (tid) {
+          var r = S.results[tid], t = TASK_BY_ID[tid];
+          h += '<a href="#tasks/' + esc(tid) + '" data-goto-task="' + esc(tid) + '" style="' + (r && r.pass ? 'border-color:#bcd8c5;color:#2c6e49;background:#eef7f1' : '') + '">' +
+            esc(tid) + ' · ' + esc(t.level) + (r && r.pass ? ' ✓' : '') + '</a>';
+        });
+        h += '</div>';
+      }
+      h += '</div>';
+      return h;
+    }).join('') + '</div>';
+
+    html += '<div class="panel"><h3>这条路怎么用</h3>' +
+      '<p class="muted">按顺序做：先点实验链接（新标签页打开维度实验室的对应实验，拖一拖），再回到 <b>验证</b> 做那一格的题；卡住再看 <b>知识节点</b> 里的 MathMap 定义。' +
+      '判分只存在你本机（localStorage），不联网。</p>' +
+      '<div class="statline"><span>已通过 <b>' + passedCount() + '</b> / ' + LOOP.tasks.length + ' 题</span>' +
+      '<span>完成路径 <b>' + path.stages.filter(function (st) { return st.tasks.every(function (tid) { return S.results[tid] && S.results[tid].pass; }); }).length + '</b> / ' + path.stages.length + ' 格</span></div>' +
+      '<div class="progressbar"><i style="width:' + pct(passedCount(), LOOP.tasks.length) + '%"></i></div></div>';
+    html += '</div>';
+    el('pane-path').innerHTML = html;
+  }
+
+  /* ---------- 渲染：节点学习页（五段式：直觉 / 讲解 / 例子 / 动手 / 小练 → 检验） ---------- */
+  function practiceResult(p) {
+    return S.practice[p.id] || null;
+  }
+  function studyHtml(nodeId) {
+    var n = NODE_BY_ID[nodeId];
+    if (!n) return '';
+    var c = CONTENT[nodeId];
+    var def = n.mathmap ? DEFS[n.mathmap] : null;
+    var h = '';
+    h += '<div class="studybar"><button type="button" class="btn small" id="btnStudyBack">← 回到节点表</button>' +
+      '<span class="muted" style="margin-left:8px">' + esc(n.id) + (n.gap ? ' · 认知缺口（MathMap 暂无此词条）' : '') + '</span></div>';
+    h += '<h2 class="studytitle">' + esc(n.name) + '</h2>';
+
+    if (!c) {
+      h += '<div class="panel"><p class="muted">这个节点的讲解还没写。' +
+        '（先用实验 + 定义顶一下：往下有 MathMap 的定义与题目）</p></div>';
+    }
+
+    if (c) {
+      if (c.status && c.status !== 'reviewed') {
+        h += '<div class="draftnote">草稿 · 待审 · 样板节点（' + esc(c.statusNote || '') + '）</div>';
+      }
+      var order = c.sectionOrder || ['intuition', 'explain', 'example', 'hands', 'practice', 'check'];
+
+      if (order.indexOf('intuition') >= 0 && c.intuition) {
+        h += '<section class="sec" data-sec="intuition"><h3>① 先看懂它在说什么</h3><p class="lead">' + mtext(c.intuition) + '</p></section>';
+      }
+      if (order.indexOf('explain') >= 0 && c.explain && c.explain.length) {
+        h += '<section class="sec" data-sec="explain"><h3>② 讲解</h3>';
+        c.explain.forEach(function (e, i) {
+          h += '<div class="para"><h4>' + esc(e.h) + '</h4><p>' + mtext(e.p) + '</p></div>';
+        });
+        h += '</section>';
+      }
+      if (order.indexOf('example') >= 0 && c.example) {
+        var ex = c.example;
+        h += '<section class="sec" data-sec="example"><h3>③ 例子</h3>';
+        h += '<div class="exbox"><div class="exq"><b>' + mtext(ex.title || '例题') + '</b><br>' + mtext(ex.q || '') + '</div>';
+        if (ex.steps && ex.steps.length) {
+          h += '<ol class="steps">';
+          ex.steps.forEach(function (st) { h += '<li>' + mtext(st) + '</li>'; });
+          h += '</ol>';
+        }
+        if (ex.answer) h += '<p class="exans"><b>答：</b>' + mtext(ex.answer) + '</p>';
+        h += '</div>';
+      }
+      if (order.indexOf('counterexample') >= 0 && c.counterexample) { /* 可选段 */ }
+      if (c.counterexample) {
+        h += '<div class="cex"><b>' + mtext(c.counterexample.title || '反例') + '</b><p>' + mtext(c.counterexample.p) + '</p></div>';
+      }
+      if (order.indexOf('hands') >= 0 && c.hands && c.hands.length) {
+        h += '<section class="sec" data-sec="hands"><h3>④ 动手</h3>';
+        c.hands.forEach(function (hd) {
+          h += '<div class="hand"><b>' + mtext(hd.title) + '</b>' +
+            '<span class="muted"> · 实验 ' + esc(hd.exp) + (hd.preset ? ' · 预设 ' + esc(hd.preset) : '') + '</span>' +
+            '<p>' + mtext(hd.see) + '</p>' +
+            '<a class="btn small" href="' + esc(labLink(hd.exp, hd.preset)) + '" target="_blank" rel="noopener">打开实验 ' + esc(hd.exp) + ' ↗</a></div>';
+        });
+        h += '</section>';
+      }
+      if (order.indexOf('practice') >= 0 && c.practice && c.practice.length) {
+        h += '<section class="sec" data-sec="practice"><h3>⑤ 小练（送分题，答对再往下）</h3>';
+        c.practice.forEach(function (p) {
+          var r = practiceResult(p);
+          var pass = !!(r && r.pass);
+          h += '<div class="practice' + (pass ? ' pass' : '') + '" data-practice="' + esc(p.id) + '">' +
+            '<div class="pmeta"><span class="tag">' + esc(p.type || '小练') + '</span>' + (pass ? '<span class="tag ok">答对</span>' : '') + '</div>' +
+            '<div class="q">' + mtext(p.q) + '</div>' +
+            '<input type="text" data-pin="' + esc(p.id) + '" placeholder="写下你的答案" value="' + esc(r && r.answer ? r.answer : '') + '">' +
+            '<div class="row"><button type="button" class="btn primary small" data-pcheck="' + esc(p.id) + '">检查</button>' +
+            '<button type="button" class="btn small" data-pexp="' + esc(p.id) + '">看解释</button></div>' +
+            '<div class="fb ' + (r ? (pass ? 'ok' : 'bad') : '') + '" data-pfb="' + esc(p.id) + '">' + (r ? esc(r.detail || '') : '') + '</div>' +
+            '<div class="ans" data-pexpbox="' + esc(p.id) + '"><b>答：</b>' + mtext(p.a) + (p.explain ? '<br><b>为什么：</b>' + mtext(p.explain) : '') + '</div>' +
+            '</div>';
+        });
+        h += '</section>';
+      }
+      if (order.indexOf('check') >= 0 && n.tasks && n.tasks.length) {
+        h += '<section class="sec" data-sec="check"><h3>⑥ 检验（致正式验证题）</h3><p class="muted">学完再考：下面这些题进「验证」页做，或直接点开。</p><div class="links">';
+        n.tasks.forEach(function (tid) {
+          var r = S.results[tid], t = TASK_BY_ID[tid];
+          h += '<a href="#tasks/' + esc(tid) + '" data-goto-task="' + esc(tid) + '" class="tag ' + (r && r.pass ? 'ok' : '') + '" style="text-decoration:none">' +
+            esc(tid) + ' · ' + esc(t.level) + ' · ' + esc(t.type) + (r && r.pass ? ' ✓' : '') + '</a>';
+        });
+        h += '</div></section>';
+      }
+    }
+
+    /* 严谨定义：MathMap 原文（折叠在后面，不挡路） */
+    h += '<details class="defold"><summary>MathMap 原文定义（严谨版）' + (def ? ' · ' + esc(def.key || '') : '') + '</summary><div class="deftext">';
+    if (def) {
+      if (def.e) h += '<p><span class="k">直观：</span>' + mtext(def.e) + '</p>';
+      if (def.d) h += '<p><span class="k">定义：</span>' + mtext(def.d) + '</p>';
+      if (def.t) h += '<p><span class="k">定理/要点：</span>' + mtext(def.t) + '</p>';
+      if (def.w) h += '<p><span class="k">为什么学：</span>' + mtext(def.w) + '</p>';
+      h += '<p class="muted">来源：<a href="' + esc(mapLink(n.mathmap)) + '" target="_blank" rel="noopener">' + esc(n.mathmap) + ' · ' + esc(def.key || '') + ' ↗</a></p>';
+    } else {
+      h += '<p>' + mtext(n.definition || '') + '</p>';
+    }
+    h += '</div></details>';
+    return h;
+  }
+
+  /* 事件：学习页里的小练检查 / 展开解释 / 返回 */
+  function wireStudy() {
+    var pane = el('pane-nodes');
+    var back = el('btnStudyBack');
+    if (back) back.addEventListener('click', function () { S.nodeView = null; render(); });
+    pane.querySelectorAll('button[data-pcheck]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var pid = b.getAttribute('data-pcheck');
+        var nodeId = S.nodeView; var c = CONTENT[nodeId]; if (!c) return;
+        var p = (c.practice || []).filter(function (x) { return x.id === pid; })[0]; if (!p) return;
+        var inp = pane.querySelector('input[data-pin="' + pid + '"]');
+        var ans = inp ? inp.value : '';
+        var r = LG.grade(p, ans);
+        S.practice[pid] = { answer: ans, pass: r.pass, detail: r.detail };
+        save();
+        var box = pane.querySelector('[data-practice="' + pid + '"]');
+        if (box) {
+          box.className = 'practice' + (r.pass ? ' pass' : '');
+          var fb = box.querySelector('[data-pfb]');
+          if (fb) { fb.className = 'fb ' + (r.pass ? 'ok' : 'bad'); fb.textContent = r.detail; }
+        }
+        updateHeadStats();
+      });
+    });
+    pane.querySelectorAll('button[data-pexp]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var box = pane.querySelector('[data-pexpbox="' + b.getAttribute('data-pexp') + '"]');
+        if (box) box.className = 'ans' + (box.className.indexOf('open') >= 0 ? '' : ' open');
+      });
+    });
+    pane.querySelectorAll('a[data-goto-task]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.tab = 'tasks'; S.filter = 'all'; S.nodeView = null; render(); focusTask(a.getAttribute('data-goto-task')); });
+    });
+  }
+  window.__studyWire = wireStudy;
+
+  /* ---------- 渲染：知识节点 ---------- */
+  function renderNodes() {
+    if (S.nodeView && NODE_BY_ID[S.nodeView]) {
+      var paneN = el('pane-nodes');
+      paneN.innerHTML = '<div class="panel">' + studyHtml(S.nodeView) + '</div>';
+      wireStudy();
+      return;
+    }
+    var m = mastery();
+    var html = '';
+    html += '<div class="panel"><h2>16 个知识节点 <span class="muted" style="font-weight:400">（其中 15 个直接引用 MathMap v1.36 的 id；1 个是 MathMap 还没有的「投影」，标为缺口）</span></h2>';
+    html += '<p class="muted">「掌握」一栏 = 该节点已通过题的最高等级。边 = 本闭环认为的依赖关系，按类型分：' +
+      Object.keys(EDGE_ZH).filter(function (k) { return k !== 'concept'; }).map(function (k) { return esc(EDGE_ZH[k]) + '(' + esc(k) + ')'; }).join('、') + '。</p>';
+    html += '<table><thead><tr><th>节点</th><th>为什么在这里</th><th>掌握</th><th>题目</th><th>实验</th><th>MathMap</th></tr></thead><tbody>';
+    LOOP.nodes.forEach(function (n) {
+      var mm = m[n.id];
+      var def = n.mathmap ? DEFS[n.mathmap] : null;
+      var edgeStr = (n.edges || []).length ? (n.edges || []).map(function (e) { return esc(NODE_BY_ID[e.to].name) + '←' + esc(EDGE_ZH[e.type] || e.type); }).join('；') : '';
+      html += '<tr>';
+      var hasC = !!CONTENT[n.id];
+      html += '<td><b><a href="#nodes/' + esc(n.id) + '" data-open-node="' + esc(n.id) + '" style="color:inherit;text-decoration:none">' + esc(n.name) + '</a></b>' +
+        (hasC ? ' <span class="tag a">有讲解</span>' : ' <span class="tag">讲解待补</span>') +
+        '<br><span class="muted">' + esc(n.id) + (n.gap ? ' · <span class="tag a">认知缺口</span>' : '') + '</span>' +
+        (edgeStr ? '<br><span class="muted" style="font-size:12px">依赖：' + edgeStr + '</span>' : '') + '</td>';
+      html += '<td>' + mtext(n.why) + (def && def.e ? '<br><span class="muted">一句话：' + mtext(def.e) + '</span>' : '') + '</td>';
+      html += '<td><span class="lv ' + mm.level + '">' + mm.level + '</span><br><span class="muted">' + mm.passed + '/' + mm.total + ' 题</span></td>';
+      html += '<td>' + ((n.tasks || []).length ? (n.tasks).map(function (tid) {
+        var r = S.results[tid], t = TASK_BY_ID[tid];
+        return '<a href="#tasks/' + esc(tid) + '" data-goto-task="' + esc(tid) + '" class="tag ' + (r && r.pass ? 'ok' : '') + '" style="text-decoration:none">' + esc(tid) + ' ' + esc(t.level) + (r && r.pass ? ' ✓' : '') + '</a>';
+      }).join('') : '<span class="muted">（无题：仅概念支撑）</span>') + '</td>';
+      html += '<td>' + ((n.experiments || []).length ? (n.experiments).map(function (eid) {
+        return '<a class="tag a" style="text-decoration:none" href="' + esc(labLink(eid)) + '" target="_blank" rel="noopener">' + esc(eid) + ' ↗</a>';
+      }).join('') : '<span class="muted">—</span>') + '</td>';
+      html += '<td>' + (n.mathmap
+        ? '<a href="' + esc(mapLink(n.mathmap)) + '" target="_blank" rel="noopener">' + esc(n.mathmap) + ' ↗</a>' + (def ? '<br><span class="muted" style="font-size:12px">' + esc(def.key) + '</span>' : '')
+        : '<span class="muted">待补定义</span>') + '</td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+
+    /* 展开详情：定义全文 + 缺口节点的自拟定义 */
+    html += '<div class="panel"><h2>定义（来自 MathMap 的原文，不复制到别处维护）</h2>';
+    LOOP.nodes.forEach(function (n) {
+      var def = n.mathmap ? DEFS[n.mathmap] : null;
+      var open = S.nodeOpen === n.id ? ' open' : '';
+      html += '<details class="nd" data-node="' + esc(n.id) + '"' + open + '><summary><b>' + esc(n.name) + '</b> <span class="muted">' + esc(n.id) + '</span></summary><div class="inner deftext">';
+      html += '<p>' + mtext(n.why) + '</p>';
+      if (def) {
+        if (def.e) html += '<p><span class="k">直观：</span>' + mtext(def.e) + '</p>';
+        if (def.d) html += '<p><span class="k">定义：</span>' + mtext(def.d) + '</p>';
+        if (def.t) html += '<p><span class="k">定理/要点：</span>' + mtext(def.t) + '</p>';
+        if (def.w) html += '<p><span class="k">为什么学：</span>' + mtext(def.w) + '</p>';
+        html += '<p class="muted">MathMap：<a href="' + esc(mapLink(n.mathmap)) + '" target="_blank" rel="noopener">' + esc(n.mathmap) + ' · ' + esc(def.key || '') + ' ↗</a></p>';
+      } else {
+        html += '<p><span class="k">本闭环自拟的最小定义（MathMap 尚无此词条）：</span>' + mtext(n.definition) + '</p>';
+        html += '<p class="muted">补进 MathMap 后，把 loop.json 里这个节点的 mathmap 改成真 id 即可。</p>';
+      }
+      if ((n.experiments || []).length) html += '<p class="muted">实验：' + n.experiments.map(function (eid) { return '<a href="' + esc(labLink(eid)) + '" target="_blank" rel="noopener">' + esc(eid) + ' ' + esc(EXP_ZH[eid] || '') + ' ↗</a>'; }).join('、') + '</p>';
+      html += '</div></details>';
+    });
+    html += '</div>';
+    el('pane-nodes').innerHTML = html;
+    document.querySelectorAll('#pane-nodes a[data-goto-task]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.tab = 'tasks'; S.filter = 'all'; render(); focusTask(a.getAttribute('data-goto-task')); });
+    });
+    document.querySelectorAll('#pane-nodes a[data-open-node]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.nodeView = a.getAttribute('data-open-node'); render(); });
+    });
+    // 详情折叠块标题也加「打开学习页」
+    LOOP.nodes.forEach(function (n) {
+      var det = document.querySelector('#pane-nodes details.nd[data-node="' + n.id + '"] summary');
+      if (!det) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn small'; b.style.marginLeft = '8px';
+      b.textContent = '进入学习页 →';
+      b.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); S.nodeView = n.id; render(); });
+      det.appendChild(b);
+    });
+  }
+
+  /* ---------- 渲染：验证题 ---------- */
+  function renderTasks() {
+    var m = mastery();
+    var pass = passedCount();
+    var html = '';
+    html += '<div class="panel"><h2>25 道分级验证题</h2>';
+    html += '<div class="statline"><span>通过 <b>' + pass + '</b> / ' + LOOP.tasks.length + '</span>' +
+      '<span>掌握等级：' + ['L0', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map(function (lv, i) {
+        var c = LOOP.nodes.filter(function (n) { return m[n.id].level === lv; }).length;
+        return '<b>' + lv + '</b> ×' + c;
+      }).join(' ') + '</span></div>';
+    html += '<div class="progressbar" style="margin-bottom:8px"><i style="width:' + pct(pass, LOOP.tasks.length) + '%"></i></div>';
+    html += '<div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
+      [['all', '全部'], ['todo', '未通过'], ['pass', '已通过']].map(function (f) {
+        return '<button type="button" class="btn small' + (S.filter === f[0] ? ' primary' : '') + '" data-filter="' + f[0] + '">' + f[1] + '</button>';
+      }).join('') + '</div>';
+    html += '<p class="muted">作答后点「检查」。关键词题按要点判（不要求一字不差）；数值题只要答案中出现落在容差内的数就算对（允许写过程）；「创造/开放」题需自报完成并对照参考答案自查。</p></div>';
+
+    LOOP.tasks.forEach(function (t) {
+      var r = S.results[t.id];
+      if (S.filter === 'todo' && r && r.pass) return;
+      if (S.filter === 'pass' && !(r && r.pass)) return;
+      var pass0 = !!(r && r.pass);
+      html += '<div class="task' + (pass0 ? ' pass' : (r ? ' fail' : '')) + '" data-task="' + esc(t.id) + '">';
+      html += '<div class="meta"><span class="tag b">' + esc(t.id) + '</span><span class="tag">' + esc(t.level) + '</span><span class="tag">' + esc(t.type) + '</span>' +
+        '<span class="tag">' + esc(NODE_BY_ID[t.node].name) + '</span>' +
+        (t.exp ? '<a class="tag a" style="text-decoration:none" href="' + esc(labLink(t.exp)) + '" target="_blank" rel="noopener">去实验 ' + esc(t.exp) + ' ↗</a>' : '') +
+        (pass0 ? '<span class="tag ok">已通过</span>' : '') + '</div>';
+      html += '<div class="q">' + mtext(t.q) + '</div>';
+      html += '<textarea data-ans="' + esc(t.id) + '" placeholder="写下你的答案">' + esc(r && r.answer ? r.answer : '') + '</textarea>';
+      html += '<div class="row"><button type="button" class="btn primary" data-check="' + esc(t.id) + '">检查</button>' +
+        '<button type="button" class="btn" data-answer="' + esc(t.id) + '">' + (S.openAnswers[t.id] ? '收起参考答案' : '看参考答案') + '</button>' +
+        '<button type="button" class="btn" data-hint="' + esc(t.id) + '">提示</button>' +
+        (t.accept.mode === 'manual' ? '<button type="button" class="btn" data-done="' + esc(t.id) + '">我已完成，自报通过</button>' : '') +
+        '</div>';
+      html += '<div class="fb ' + (r ? (pass0 ? 'ok' : 'bad') : '') + '" data-fb="' + esc(t.id) + '">' + (r ? esc(r.detail || '') : '') + '</div>';
+      html += '<div class="ans' + (S.openAnswers[t.id] ? ' open' : '') + '" data-ansbox="' + esc(t.id) + '"><b>参考答案：</b>' + mtext(t.a) + '</div>';
+      html += '<div class="ans" data-hintbox="' + esc(t.id) + '"><b>提示：</b>' + mtext(t.hint) + '</div>';
+      html += '</div>';
+    });
+    el('pane-tasks').innerHTML = html;
+
+    var pane = el('pane-tasks');
+    pane.querySelectorAll('button[data-filter]').forEach(function (b) {
+      b.addEventListener('click', function () { S.filter = b.getAttribute('data-filter'); renderTasks(); });
+    });
+    pane.querySelectorAll('button[data-check]').forEach(function (b) {
+      b.addEventListener('click', function () { checkTask(b.getAttribute('data-check')); });
+    });
+    pane.querySelectorAll('button[data-done]').forEach(function (b) {
+      b.addEventListener('click', function () { checkTask(b.getAttribute('data-done'), 'done'); });
+    });
+    pane.querySelectorAll('button[data-answer]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var tid = b.getAttribute('data-answer'); S.openAnswers[tid] = !S.openAnswers[tid];
+        var box = pane.querySelector('[data-ansbox="' + tid + '"]');
+        if (box) box.className = 'ans' + (S.openAnswers[tid] ? ' open' : '');
+        b.textContent = S.openAnswers[tid] ? '收起参考答案' : '看参考答案';
+      });
+    });
+    pane.querySelectorAll('button[data-hint]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var box = pane.querySelector('[data-hintbox="' + b.getAttribute('data-hint') + '"]');
+        if (box) box.className = 'ans' + (box.className.indexOf('open') >= 0 ? '' : ' open');
+      });
+    });
+  }
+  function focusTask(tid) {
+    render();
+    setTimeout(function () {
+      var node = document.querySelector('[data-task="' + tid + '"]');
+      if (node) { node.scrollIntoView({ behavior: 'smooth', block: 'center' }); var ta = node.querySelector('textarea'); if (ta) ta.focus(); }
+    }, 40);
+  }
+  function checkTask(tid, forced) {
+    var t = TASK_BY_ID[tid]; if (!t) return;
+    var pane = el('pane-tasks');
+    var ta = pane.querySelector('[data-ans="' + tid + '"]');
+    var ans = forced === 'done' ? 'done' : (ta ? ta.value : '');
+    var r = LG.grade(t, ans);
+    S.results[tid] = { answer: t.accept.mode === 'manual' ? 'done' : ans, pass: r.pass, mode: r.mode, matched: r.matched, detail: r.detail, ts: Date.now() };
+    save();
+    // 重画导致滚动位置跳：只在同一题上更新 DOM，不整页重绘
+    var box = pane.querySelector('[data-task="' + tid + '"]');
+    if (box) {
+      box.className = 'task' + (r.pass ? ' pass' : ' fail');
+      var fb = box.querySelector('[data-fb]');
+      if (fb) { fb.className = 'fb ' + (r.pass ? 'ok' : 'bad'); fb.textContent = r.detail; }
+      if (r.pass && !box.querySelector('.tag.ok')) {
+        var meta = box.querySelector('.meta');
+        var sp = document.createElement('span'); sp.className = 'tag ok'; sp.textContent = '已通过'; meta.appendChild(sp);
+      } else if (!r.pass) {
+        var okTag = box.querySelector('.tag.ok'); if (okTag) okTag.parentNode.removeChild(okTag);
+      }
+    }
+    updateHeadStats();
+  }
+
+  /* ---------- 渲染：实验 ---------- */
+  function renderExps() {
+    var html = '<div class="panel"><h2>9 个实验（在维度实验室 v0.7 里，全部可拖）</h2>' +
+      '<p class="muted">点「打开实验」会在新标签页打开维度实验室并直接切到对应实验（带 hash）。每个实验下拉能看到：它在本闭环里回答什么问题。</p>' +
+      '<div class="expcards">';
+    LOOP.experiments.forEach(function (e) {
+      html += '<div class="expcard"><b>' + esc(e.label) + '</b><p>' + mtext(e.use) + '</p><a href="' + esc(labLink(e.id)) + '" target="_blank" rel="noopener">打开实验 ' + esc(e.id) + ' ↗</a></div>';
+    });
+    html += '</div></div>';
+    el('pane-exps').innerHTML = html;
+  }
+
+  /* ---------- 渲染：我的证据 ---------- */
+  function renderMe() {
+    var m = mastery();
+    var g = LG.gaps(LOOP, S.results);
+    var html = '';
+    html += '<div class="panel"><h2>我的证据（只存在本机浏览器）</h2>';
+    html += '<div class="statline"><span>已通过 <b>' + passedCount() + '</b> / ' + LOOP.tasks.length + '</span>' +
+      '<span>无题节点 <b>' + g.noTask.length + '</b></span><span>仅低阶（L1）节点 <b>' + g.lowOnly.length + '</b></span></div>';
+    html += '<div class="mastery7">' + LOOP.masteryLevels.map(function (lv) {
+      var c = LOOP.nodes.filter(function (n) { return m[n.id].level === lv.id; }).length;
+      return '<div class="' + (lv.id === 'L6' ? '' : '') + '"><b>' + lv.id + '</b><br>' + esc(lv.name) + '<br>' + c + ' 个节点</div>';
+    }).join('') + '</div>';
+    html += '<div class="lbf"><span>七级掌握：' + LOOP.masteryLevels.map(function (lv) { return lv.id + ' ' + esc(lv.name); }).join(' · ') + '</span></div>';
+    html += '<p class="muted">说明：掌握等级取「该节点已通过题的最高等级」；各能力可以不平衡（同一个节点可能 L4 推导过、L3 计算出错），证据逐题保存。</p>';
+    html += '</div>';
+
+    html += '<div class="grid2"><div class="panel"><h3>逐节点掌握</h3><table><thead><tr><th>节点</th><th>等级</th><th>通过</th></tr></thead><tbody>';
+    LOOP.nodes.forEach(function (n) {
+      html += '<tr><td>' + esc(n.name) + ' <span class="muted">' + esc(n.id) + '</span></td><td><span class="lv ' + m[n.id].level + '">' + m[n.id].level + '</span></td><td>' + m[n.id].passed + '/' + m[n.id].total + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+
+    html += '<div class="panel"><h3>缺口清单</h3>';
+    html += '<p class="muted">还没通过的题（' + g.todoTasks.length + '）：' + (g.todoTasks.length ? g.todoTasks.map(function (tid) { return '<a href="#tasks/' + esc(tid) + '" data-goto-task="' + esc(tid) + '">' + esc(tid) + '</a>'; }).join('、') : '无') + '</p>';
+    html += '<p class="muted">没有验证题的节点：' + (g.noTask.length ? g.noTask.map(function (id) { return esc(NODE_BY_ID[id].name) + '(' + esc(id) + ')'; }).join('、') : '无') + '</p>';
+    html += '<p class="muted">只有 L1 题的节点：' + (g.lowOnly.length ? g.lowOnly.map(function (id) { return esc(NODE_BY_ID[id].name) + '(' + esc(id) + ')'; }).join('、') : '无') + '</p>';
+    html += '<h3>导出 / 导入证据</h3><div class="varrow"><button type="button" class="btn" id="btnExpEv">复制证据 JSON</button><button type="button" class="btn" id="btnImpEv">导入证据 JSON</button><button type="button" class="btn" id="btnResetEv">清空全部作答</button></div>';
+    html += '<textarea id="evBox" style="width:100%;min-height:90px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:6px 8px" placeholder="点「复制证据 JSON」把当前证据填进来；粘上别人（或自己之前）的证据后点「导入证据 JSON」"></textarea>';
+    html += '<pre class="codebox" id="evOut" style="display:none;margin-top:6px"></pre>';
+    html += '</div></div>';
+    el('pane-me').innerHTML = html;
+
+    el('btnExpEv').addEventListener('click', function () {
+      var payload = { schemaVersion: '0.1.0', loop: LOOP.id, exportedAt: new Date().toISOString(), results: S.results };
+      var txt = JSON.stringify(payload, null, 2);
+      el('evBox').value = txt;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt); } catch (e) {}
+    });
+    el('btnImpEv').addEventListener('click', function () {
+      try {
+        var d = JSON.parse(el('evBox').value);
+        if (!d || !d.results || typeof d.results !== 'object') throw new Error('缺少 results 字段');
+        S.results = d.results; save(); render();
+      } catch (e) { alert('导入失败：' + e.message); }
+    });
+    el('btnResetEv').addEventListener('click', function () {
+      if (!confirm('清空本机保存的全部作答与掌握等级？')) return;
+      S.results = {}; save(); render();
+    });
+    el('pane-me').querySelectorAll('a[data-goto-task]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.tab = 'tasks'; S.filter = 'all'; render(); focusTask(a.getAttribute('data-goto-task')); });
+    });
+  }
+
+  function updateHeadStats() {
+    var h = el('hSub');
+    if (h) h.textContent = '已通过 ' + passedCount() + '/' + LOOP.tasks.length + ' 题 · 证据存在本机浏览器，可导出 JSON';
+  }
+
+  /* ---------- 总渲染与事件 ---------- */
+  function render() {
+    document.querySelectorAll('.nav button[data-tab]').forEach(function (b) {
+      b.className = b.getAttribute('data-tab') === S.tab ? 'on' : '';
+    });
+    document.querySelectorAll('.tabpane').forEach(function (p) { p.className = 'tabpane' + (p.id === 'pane-' + S.tab ? ' on' : ''); });
+    if (S.tab === 'path') { renderPath(); bindPath(); }
+    else if (S.tab === 'nodes') renderNodes();
+    else if (S.tab === 'tasks') renderTasks();
+    else if (S.tab === 'exps') renderExps();
+    else if (S.tab === 'me') renderMe();
+    updateHeadStats();
+  }
+  function bindPath() {
+    var pane = el('pane-path');
+    pane.querySelectorAll('button[data-path]').forEach(function (b) {
+      b.addEventListener('click', function () { S.path = b.getAttribute('data-path'); save(); render(); });
+    });
+    pane.querySelectorAll('a[data-goto-node]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.tab = 'nodes'; S.nodeOpen = a.getAttribute('data-goto-node'); S.nodeView = a.getAttribute('data-goto-node'); render(); });
+    });
+    pane.querySelectorAll('a[data-goto-task]').forEach(function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); S.tab = 'tasks'; S.filter = 'all'; render(); focusTask(a.getAttribute('data-goto-task')); });
+    });
+  }
+
+  function parseHash() {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (!h) return;
+    var parts = h.split('/');
+    if (parts[0] === 'tasks' && TASK_BY_ID[parts[1]]) { S.tab = 'tasks'; S.filter = 'all'; setTimeout(function () { focusTask(parts[1]); }, 0); }
+    else if (parts[0] === 'nodes') { S.tab = 'nodes'; S.nodeOpen = parts[1] || null; if (parts[1] && NODE_BY_ID[parts[1]]) S.nodeView = parts[1]; }
+  }
+
+  function init() {
+    load();
+    el('hTitle').textContent = LOOP.title;
+    el('hGoal').textContent = LOOP.goal;
+    el('lnkLab').href = LINKS.lab;
+    el('lnkMap').href = LINKS.map;
+    document.querySelectorAll('.nav button[data-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { S.tab = b.getAttribute('data-tab'); render(); });
+    });
+    parseHash();
+    window.addEventListener('hashchange', function () { parseHash(); render(); });
+    render();
+
+    // 自动化钩子（page-check 用）
+    window.__LOOP__ = {
+      state: S, loop: LOOP, grade: LG.grade,
+      mastery: mastery, passedCount: passedCount,
+      setTab: function (t) { S.tab = t; render(); },
+      render: render,
+      answer: function (tid, ans) {
+        S.tab = 'tasks'; render();
+        var ta = document.querySelector('[data-ans="' + tid + '"]');
+        if (ta) ta.value = ans;
+        checkTask(tid);
+        return S.results[tid];
+      },
+      exportEvidence: function () { return JSON.parse(JSON.stringify({ schemaVersion: '0.1.0', loop: LOOP.id, results: S.results })); },
+      importEvidence: function (obj) { S.results = obj.results || {}; save(); render(); },
+      reset: function () { S.results = {}; save(); render(); },
+      links: LINKS, labLink: labLink, mapLink: mapLink,
+      content: CONTENT,
+      openNode: function (nid) { S.tab = 'nodes'; S.nodeView = nid; render(); },
+      practice: function (pid, ans) {
+        var c = CONTENT[S.nodeView]; if (!c) return null;
+        var p = (c.practice || []).filter(function (x) { return x.id === pid; })[0]; if (!p) return null;
+        var r = LG.grade(p, ans);
+        S.practice[pid] = { answer: ans, pass: r.pass, detail: r.detail };
+        save();
+        var pane = el('pane-nodes');
+        var box = pane.querySelector('[data-practice="' + pid + '"]');
+        if (box) { box.className = 'practice' + (r.pass ? ' pass' : ''); var fb = box.querySelector('[data-pfb]'); if (fb) { fb.className = 'fb ' + (r.pass ? 'ok' : 'bad'); fb.textContent = r.detail; } }
+        return r;
+      }
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+</body>
+</html>

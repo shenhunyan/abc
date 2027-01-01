@@ -1,0 +1,807 @@
+{
+  "schemaVersion": "0.1.0",
+  "note": "ABC 标准对象目录（维度实验室 A–I 对应的数学对象）。字段见 ../schema/math-object.schema.json；坐标是受限表达式，由 core/expr.js 求值，不走 eval。 v0.11 新增 9 个隐式曲面对象（unit sphere / ellipsoid / hyperboloids / cone / cylinder / paraboloids / Gaussian），坐标是残差表达式 F(x,y,z)=0。",
+  "objects": [
+    {
+      "schemaVersion": "0.1.0",
+      "id": "curve.circle.xy.001",
+      "type": "parametric-curve",
+      "name": {
+        "zh": "XY 平面单位圆",
+        "en": "Unit circle in the XY plane"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 1,
+        "parameterDimension": 1,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "t",
+        "min": "0",
+        "max": "2*pi",
+        "periodic": true
+      },
+      "coordinates": [
+        "cos(t)",
+        "sin(t)",
+        "0"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true,
+        "radius": 1
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 361
+      },
+      "concepts": [
+        "parametric-curve",
+        "projection",
+        "circle"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/dimension-engine.test.js 验收5"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "curve.helix.3d.001",
+      "type": "parametric-curve",
+      "name": {
+        "zh": "三维螺旋线（半径 1，螺距 a）",
+        "en": "Helix (radius 1, pitch a)"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 1,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "t",
+        "min": "0",
+        "max": "4*pi",
+        "periodic": false
+      },
+      "parameters": {
+        "a": 0.35
+      },
+      "coordinates": [
+        "cos(t)",
+        "sin(t)",
+        "a*t"
+      ],
+      "properties": {
+        "closed": false,
+        "smooth": true
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 361
+      },
+      "concepts": [
+        "parametric-curve",
+        "projection",
+        "periodicity"
+      ],
+      "verification": {
+        "status": "proved"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "curve.harmonic.4d.001",
+      "type": "parametric-curve",
+      "name": {
+        "zh": "四维双频圆周曲线",
+        "en": "4D two-frequency harmonic curve"
+      },
+      "space": {
+        "ambientDimension": 4,
+        "intrinsicDimension": 1,
+        "parameterDimension": 1,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "t",
+        "min": "0",
+        "max": "2*pi",
+        "periodic": true
+      },
+      "coordinates": [
+        "cos(t)",
+        "sin(t)",
+        "cos(2*t)",
+        "sin(2*t)"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "constantNorm": 1.4142135623730951
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 361
+      },
+      "concepts": [
+        "parametric-curve",
+        "projection",
+        "periodicity",
+        "fourier"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/dimension-engine.test.js 验收8"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "polytope.tesseract.4d.001",
+      "type": "polytope",
+      "name": {
+        "zh": "四维超立方体 [−1,1]⁴",
+        "en": "4D hypercube [−1,1]⁴"
+      },
+      "space": {
+        "ambientDimension": 4,
+        "intrinsicDimension": 4,
+        "parameterDimension": 6,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "vertex",
+        "min": "0",
+        "max": "15",
+        "periodic": false
+      },
+      "coordinates": [
+        "2*(floor(t/1) - 2*floor(t/2)) - 1",
+        "2*(floor(t/2) - 2*floor(t/4)) - 1",
+        "2*(floor(t/4) - 2*floor(t/8)) - 1",
+        "2*(floor(t/8) - 2*floor(t/16)) - 1"
+      ],
+      "properties": {
+        "vertices": 16,
+        "edges": 32,
+        "edgeLength": 2,
+        "closed": true
+      },
+      "sampling": {
+        "method": "explicit",
+        "count": 16,
+        "note": "t = 0..15 走遍 16 个顶点；顶点 k 的第 j 坐标是 bit_j(k) 的 ±1 编码"
+      },
+      "concepts": [
+        "polytope",
+        "projection",
+        "rotation",
+        "dimension"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/dimension-engine.test.js 验收7"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "curve.trefoil.3d.001",
+      "type": "parametric-curve",
+      "name": {
+        "zh": "三叶结",
+        "en": "Trefoil knot"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 1,
+        "parameterDimension": 1,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "t",
+        "min": "0",
+        "max": "2*pi",
+        "periodic": true
+      },
+      "coordinates": [
+        "(2 + cos(3*t))*cos(2*t)/3",
+        "(2 + cos(3*t))*sin(2*t)/3",
+        "sin(3*t)/3"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "minCrossings": 3,
+        "knotType": "trefoil"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 361
+      },
+      "concepts": [
+        "parametric-curve",
+        "projection",
+        "knot",
+        "topology"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/page-check.js E 实验：α=30° 投影 3 个交叉"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "curve.fourier.squarejump.4h.001",
+      "type": "parametric-curve",
+      "name": {
+        "zh": "正方形（方波参数化）的 4 项傅里叶高维来源",
+        "en": "4-harmonic Fourier lift of the square-wave parameterized square"
+      },
+      "space": {
+        "ambientDimension": 8,
+        "intrinsicDimension": 1,
+        "parameterDimension": 1,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "t",
+        "min": "0",
+        "max": "1",
+        "periodic": true
+      },
+      "coordinates": [
+        "0.810590*cos(2*pi*t) - 0.810590*sin(2*pi*t)",
+        "0.810590*cos(2*pi*t) + 0.810590*sin(2*pi*t)",
+        "0.090084*cos(6*pi*t) + 0.090084*sin(6*pi*t)",
+        "0.090084*cos(6*pi*t) - 0.090084*sin(6*pi*t)",
+        "0.032443*cos(10*pi*t) - 0.032443*sin(10*pi*t)",
+        "0.032443*cos(10*pi*t) + 0.032443*sin(10*pi*t)",
+        "0.016563*cos(14*pi*t) + 0.016563*sin(14*pi*t)",
+        "0.016563*cos(14*pi*t) - 0.016563*sin(14*pi*t)"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "harmonics": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "diagonalProjection": "b1=(1,0,1,0,1,0,1,0)/2, b2=(0,1,0,1,0,1,0,1)/2；投影 ×√K=2 得平面 4 项部分和（含角点附近的过冲）"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 360
+      },
+      "concepts": [
+        "fourier",
+        "harmonic",
+        "projection",
+        "dimension",
+        "gibbs"
+      ],
+      "verification": {
+        "status": "numerical",
+        "checkedBy": "tests/fourier.test.js；tests/page-check.js H 实验"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "type": "implicit-surface",
+      "id": "surface.sphere.3d.001",
+      "name": {
+        "zh": "单位球面",
+        "en": "Unit sphere"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "parameters": {},
+      "coordinates": [
+        "x*x + y*y + z*z - 1"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "曲面为二维对象；采样 = 线框（环 × 经线），点数由 core/surface-engine.js wireframe 生成"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "gauss-curvature"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.ellipsoid.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "椭球面",
+        "en": "Ellipsoid"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        2,
+        2,
+        2
+      ],
+      "parameters": {
+        "a": 1.7,
+        "b": 1.1,
+        "c": 0.8
+      },
+      "coordinates": [
+        "x*x/a^2 + y*y/b^2 + z*z/c^2 - 1"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true,
+        "sylvester": [
+          3,
+          0,
+          0
+        ]
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：环 × 经线"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.hyperboloid1.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "单叶双曲面",
+        "en": "One-sheet hyperboloid"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "lambda": 0.5
+      },
+      "coordinates": [
+        "x*x/a^2 + y*y/b^2 - z*z/c^2 - lambda"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true,
+        "sylvester": [
+          2,
+          1,
+          0
+        ]
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：环 × 经线"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "sylvester"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.cone.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "二次锥面",
+        "en": "Quadric cone"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "lambda": 0
+      },
+      "coordinates": [
+        "x*x/a^2 + y*y/b^2 - z*z/c^2 - lambda"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": false,
+        "sylvester": [
+          2,
+          1,
+          0
+        ],
+        "singularity": "顶点 (0,0,0)"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：环 × 经线"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "sylvester",
+        "singularity"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.hyperboloid2.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "双叶双曲面",
+        "en": "Two-sheet hyperboloid"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.6,
+        1.6,
+        1.6
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "lambda": -0.5
+      },
+      "coordinates": [
+        "x*x/a^2 + y*y/b^2 - z*z/c^2 - lambda"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true,
+        "sylvester": [
+          1,
+          2,
+          0
+        ]
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：环 × 经线"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "sylvester"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.cylinder3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "椭圆柱面",
+        "en": "Elliptic cylinder"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.5,
+        1.5,
+        1.3
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 0.7,
+        "H": 1.2
+      },
+      "coordinates": [
+        "x*x/a^2 + y*y/b^2 - 1"
+      ],
+      "properties": {
+        "closed": true,
+        "smooth": true,
+        "regular": true,
+        "sylvester": [
+          2,
+          0,
+          1
+        ],
+        "note": "柱面：z 方向平移对称，ambient 2 → 1（沿 z 方向）"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：环 × 经线（z ∈ [−H, H]）"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "cylinder"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.paraboloid.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "椭圆抛物面",
+        "en": "Elliptic paraboloid"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.5,
+        1.5,
+        1.7
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 1.4
+      },
+      "coordinates": [
+        "z - (x*x/a^2 + y*y/b^2)"
+      ],
+      "properties": {
+        "closed": false,
+        "smooth": true,
+        "regular": true,
+        "note": "高度场 z=f(x,y)，椭圆抛物面非闭合"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：(x,y) 网格"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "graph-surface"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.saddle.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "双曲抛物面（马鞍面）",
+        "en": "Hyperbolic paraboloid (saddle)"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        1.6,
+        1.6,
+        1.4
+      ],
+      "parameters": {
+        "a": 1,
+        "b": 1
+      },
+      "coordinates": [
+        "z - (x*x/a^2 - y*y/b^2)"
+      ],
+      "properties": {
+        "closed": false,
+        "smooth": true,
+        "regular": true,
+        "gaussCurvature": "负 (K<0)"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：(x,y) 网格；z=0 截线是两条相交直线"
+      },
+      "concepts": [
+        "surface",
+        "quadric",
+        "implicit-surface",
+        "graph-surface",
+        "saddle"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    },
+    {
+      "schemaVersion": "0.1.0",
+      "id": "surface.gaussian2d.3d.001",
+      "type": "implicit-surface",
+      "name": {
+        "zh": "二维正态密度曲面",
+        "en": "2D Gaussian density surface"
+      },
+      "space": {
+        "ambientDimension": 3,
+        "intrinsicDimension": 2,
+        "parameterDimension": 2,
+        "metric": "euclidean"
+      },
+      "domain": {
+        "parameter": "x,y,z",
+        "min": "-1",
+        "max": "1",
+        "periodic": false
+      },
+      "halfExtent": [
+        3,
+        2.2,
+        1.2
+      ],
+      "parameters": {
+        "A": 0.8,
+        "sx": 1,
+        "sy": 0.7
+      },
+      "coordinates": [
+        "z - A*exp(-(x*x/(2*sx^2) + y*y/(2*sy^2)))"
+      ],
+      "properties": {
+        "closed": false,
+        "smooth": true,
+        "regular": true,
+        "note": "高度场 z=f(x,y)；等密度面 (x/σx)²+(y/σy)² = 2ln(A/h) 是椭圆"
+      },
+      "sampling": {
+        "method": "uniform",
+        "count": 96,
+        "note": "线框：(x,y) 网格"
+      },
+      "concepts": [
+        "surface",
+        "graph-surface",
+        "normal-distribution",
+        "level-set"
+      ],
+      "verification": {
+        "status": "proved",
+        "checkedBy": "tests/surface-engine.test.js"
+      }
+    }
+  ]
+}

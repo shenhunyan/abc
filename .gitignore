@@ -1,0 +1,11 @@
+# 临时/草稿
+*.tmp
+*.log
+__pycache__/
+*.pyc
+
+# 构建产物的中间物（dist 的 html 入库，见下）
+dist/_*.png
+
+# 绝不入库：密钥、本地配置
+.env

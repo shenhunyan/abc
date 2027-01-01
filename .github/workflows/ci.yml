@@ -1,0 +1,36 @@
+name: abc-ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装谷歌浏览器（无头断言用）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+          echo "CHROME_PATH=$(which google-chrome-stable)" >> "$GITHUB_ENV"
+      - name: 构建全部单文件产物
+        run: |
+          python scripts/build_single.py
+          python scripts/build_surface.py
+          python scripts/build_loop.py
+      - name: 产物无漂移（重建后 git 无改动）
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+      - name: 快照一致性（快照与 math-map 是否过期）
+        run: python scripts/snapshot_mathmap.py --check || (echo "快照已过期，但 math-map 不在本仓库，跳过为提示" && true)
+      - name: 全部测试
+        run: python scripts/run_tests.py
