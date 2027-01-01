@@ -7,6 +7,8 @@
 > **v0.10 节点学习页（五段式）样板**：每个知识节点可以有 `content/<nodeId>.json`（直觉 / 讲解 / 例子+反例 / 动手（带预设的实验）/ 小练（送分题）→ 检验），页面内嵌，不再“只指路不教”；目前只写了 `N10 线性映射（核与像）` 一个样板（`status: draft`），其余 15 个节点显示「讲解待补」。
 > 未改动 `fit-engine/` 与 `math-map/` 任何文件；MathMap 的「投影」词条尚未补，闭环里以显式**缺口节点 N15** 标注（自拟最小定义）。
 
+> **线上地址**：https://shenhunyan.github.io/abc/ （总入口 → 各实验室）· 仓库 https://github.com/shenhunyan/abc
+
 ## 怎么打开
 
 | 方式 | 路径 |
@@ -415,3 +417,12 @@ python ABC/scripts/run_tests.py              # 全部：14+13+12+16+79+32+36+17+
   - 更新上游：`git submodule update --remote vendor/math-map` → 重跑 `snapshot_mathmap.py`。
 - **注意**：submodule 用 SSH URL（`git@github.com:`），CI 里 checkout 子模块需要 SSH 或改用 HTTPS 的 `.gitmodules`；当前 CI 尚未拉 submodule（测试只依赖快照，不依赖 submodule —— 快照一致检查在 CI 里是「提示而非失败」，因为 CI checkout 默认不带子模块）。
 - **仍未做**：推送到 GitHub 远端（ABC 还没建 remote）；CI 实跑验证；math-map 单文件自带的 5 条死链（不归 ABC）。
+
+## 发布到 GitHub（v0.18）
+
+- 仓库：**https://github.com/shenhunyan/abc**（public，默认分支 main）。
+- 本地 3 个提交已推：`022ddc3`（v0.16 首版）、`04d3956`（v0.17 submodule）、`a84a869`/`48d38ae`（CI + 独立仓库布局修复）。tag `v0.16`、`v0.17` 已推。
+- **CI**（`.github/workflows/ci.yml`）：ubuntu + Node 22 + Python 3.11 + Chrome；`checkout` 拉 `submodules: recursive`（`.gitmodules` 已改 HTTPS）；步骤：构建全部单文件 → 产物无漂移 → **快照一致性（硬失败）** → 17 组全测。首次实跑 success（50s）。
+- **Pages**（`.github/workflows/pages.yml`）：workflow 模式，上传 `dist/` 作为 artifact 部署 → **https://shenhunyan.github.io/abc/**。
+- **独立仓库布局修复**：CI 在 `$GITHUB_WORKSPACE` 检出，没有兄弟目录 `math-map/`。所以 `snapshot_mathmap.py`（`_first(HERE/vendor/math-map, ROOT/math-map)`）、`build_loop.py` 回退链（快照 → vendor → 兄弟 → 工作区根）、`loop.test.js`（固定 `HERE=ABC/`）都改成**两种布局都能跑**；本地实测另外用临时目录模拟独立仓库布局，`snapshot_mathmap.py --check` 与 `build_loop.py` 都 rc=0。
+- **已知**：Pages 首次部署完成前 `https://shenhunyan.github.io/abc/` 可能 404（需等 Actions 的 deploy 步骤结束）；`docs/` 与 `dist/` 的页面都以 `dist/` 为站点根，跨页链接是相对路径（`abc-hub.html` ↔ `surface-lab.html` …）。
