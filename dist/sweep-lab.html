@@ -817,6 +817,31 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     } }
   };
 
+  /* ---------- 曲线实验室接入（M3） ----------
+   * 只接「u ∈ [0,1) 走一圈就闭合」的平面曲线：玫瑰线 / 心形线 / 双纽线 / 超椭圆 / 星形线 / 利萨如（闭合条件）
+   * 不接：螺线（不闭合）、悬链线/曳物线/箕舌线（不闭合、无界）、蔓叶线（无界）——它们可当路径（见 CURVE_PATHS） */
+  var LAB_SECTIONS = {
+    rose3: { zh: '玫瑰线 k=3（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, r = Math.cos(3 * t); return [r * Math.cos(t), r * Math.sin(t)]; } },
+    rose4: { zh: '玫瑰线 k=4（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, r = Math.cos(4 * t); return [r * Math.cos(t), r * Math.sin(t)]; } },
+    cardioid: { zh: '心形线（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, r = 1 - Math.cos(t); return [r * Math.cos(t), r * Math.sin(t)]; } },
+    lemniscate: { zh: '双纽线（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, r = Math.sqrt(Math.abs(Math.cos(2 * t))); return [r * Math.cos(t), r * Math.sin(t)]; } },
+    astroid: { zh: '星形线（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t); return [Math.sign(c) * Math.pow(Math.abs(c), 3), Math.sign(s) * Math.pow(Math.abs(s), 3)]; } },
+    superellipse: { zh: '超椭圆 n=4（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t); return [Math.sign(c) * Math.pow(Math.abs(c), 0.5), Math.sign(s) * Math.pow(Math.abs(s), 0.5)]; } },
+    lissajous: { zh: '利萨如 3:2（曲线实验室）', fn: function (u) { var t = u * 2 * Math.PI; return [Math.sin(3 * t), Math.sin(2 * t)]; } }
+  };
+
+  /* 曲线实验室的「路径」：把平面曲线抬到 3D（沿 z 线性），或本身是空间曲线的情形 */
+  var LAB_PATHS = {
+    catenary: { zh: '悬链线（曲线实验室）', fn: function (v) { var x = v * 4 - 2; return [x, Math.cosh(x) - 1, 0]; } },
+    cycloid: { zh: '摆线（曲线实验室）', fn: function (v) { var t = v * 2 * Math.PI; return [t - Math.sin(t), 1 - Math.cos(t), 0]; } },
+    tractrix: { zh: '曳物线（曲线实验室）', fn: function (v) { var t = 0.2 + v * 2.6; return [t - Math.tanh(t), 1 / Math.cosh(t), 0]; } },
+    archspiral: { zh: '阿基米德螺线（曲线实验室）', fn: function (v) { var t = v * 4 * Math.PI; return [0.5 * t * Math.cos(t), 0.5 * t * Math.sin(t), t * 0.15]; } },
+    logspiral: { zh: '对数螺线（曲线实验室）', fn: function (v) { var t = v * 2.5 * 2 * Math.PI; var r = 0.12 * Math.exp(0.15 * t); return [r * Math.cos(t), r * Math.sin(t), t * 0.1]; } }
+  };
+
+  Object.keys(LAB_SECTIONS).forEach(function (k) { SECTIONS[k] = LAB_SECTIONS[k]; });
+  Object.keys(LAB_PATHS).forEach(function (k) { PATHS[k] = LAB_PATHS[k]; });
+
   /* 路径的数值导数与曲率（中心差分） */
   function deriv(path, v, h) {
     var e = h || 1e-5;
@@ -837,7 +862,18 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
   /* ---------- 旋转最小标架（double reflection，Wang et al. 2008） ---------- */
   /* 返回 [{v, p:γ(v), t, e1, e2}]；e1,e2 是法平面内正交单位向量。不是 Frenet：
    * 不会在拐点处突然翻转，扭转只来自路径本身。 */
-  function frames(path, n) {
+  /* 标架模式：
+   *   'rmf'    旋转最小标架（默认；double reflection，不翻转）
+   *   'frenet' Frenet 标架（N = t'，B = t×N；拐点处会翻转——用来对比）
+   *   'fixed'  固定参考向量：始终用给定 up 投影到法平面，可能翻转 */
+  function frames(path, n, mode, up) {
+    mode = mode || 'rmf';
+    if (mode === 'frenet') return framesFrenet(path, n);
+    if (mode === 'fixed') return framesFixed(path, n, up);
+    return framesRMF(path, n);
+  }
+
+  function framesRMF(path, n) {
     if (!(n >= 2)) fail('frames: n must be ≥ 2', 'BAD_SAMPLES');
     var out = [], i;
     var v0 = 0, p0 = path(v0), t0 = unit(deriv(path, v0, 1e-4));
@@ -861,6 +897,55 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
       if (ln < 1e-12) { e1n = prev.e1; } else e1n = mul(e1n, 1 / ln);
       var e2n = unit(cross(t, e1n));
       out.push({ v: v, p: p, t: t, e1: e1n, e2: e2n });
+    }
+    return out;
+  }
+
+  function frameAt(path, v) {
+    var p = path(v), t = unit(deriv(path, v, 1e-4));
+    return { v: v, p: p, t: t };
+  }
+
+  /* Frenet：N = t'(v)/|t'|，B = t×N。拐点（t'=0）处 N 退化 → 沿用上一帧（会「翻转」） */
+  function framesFrenet(path, n) {
+    if (!(n >= 2)) fail('frames: n must be ≥ 2', 'BAD_SAMPLES');
+    var out = [], prevN = null;
+    for (var i = 0; i < n; i++) {
+      var v = i / (n - 1), f = frameAt(path, v);
+      var d1 = deriv(path, Math.min(1, v + 1e-4), 1e-4), d0 = deriv(path, Math.max(0, v - 1e-4), 1e-4);
+      var span = Math.max(1e-9, Math.min(1, v + 1e-4) - Math.max(0, v - 1e-4));
+      var d2 = [(d1[0] - d0[0]) / span, (d1[1] - d0[1]) / span, (d1[2] - d0[2]) / span];
+      var nvec = sub(d2, mul(f.t, dot(d2, f.t)));   /* 去掉切向分量 */
+      var ln = norm(nvec);
+      var N = ln > 1e-9 ? mul(nvec, 1 / ln) : (prevN || null);
+      if (!N) {
+        var ref = Math.abs(f.t[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+        N = unit(sub(ref, mul(f.t, dot(ref, f.t))));
+      }
+      prevN = N;
+      var B = unit(cross(f.t, N));
+      out.push({ v: v, p: f.p, t: f.t, e1: N, e2: B });
+    }
+    return out;
+  }
+
+  /* 固定参考向量：每帧把 up 投影到法平面 → e1；up 与切向平行时退化，沿用上一帧 */
+  function framesFixed(path, n, up) {
+    if (!(n >= 2)) fail('frames: n must be ≥ 2', 'BAD_SAMPLES');
+    var U = up || [0, 0, 1];
+    var out = [], prevE = null;
+    for (var i = 0; i < n; i++) {
+      var v = i / (n - 1), f = frameAt(path, v);
+      var e = sub(U, mul(f.t, dot(U, f.t)));
+      var ln = norm(e);
+      var e1 = ln > 1e-9 ? mul(e, 1 / ln) : (prevE || null);
+      if (!e1) {
+        var ref = Math.abs(f.t[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+        e1 = unit(sub(ref, mul(f.t, dot(ref, f.t))));
+      }
+      prevE = e1;
+      var e2 = unit(cross(f.t, e1));
+      out.push({ v: v, p: f.p, t: f.t, e1: e1, e2: e2 });
     }
     return out;
   }
@@ -890,7 +975,7 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     if (!secFn) fail('sample: unknown section', 'BAD_SECTION');
     var nv = c.nv || 48, nu = c.nu || 48;
     if (!(nv >= 2) || !(nu >= 4)) fail('sample: bad sample counts', 'BAD_SAMPLES');
-    var fr = frames(pathFn, nv);
+    var fr = frames(pathFn, nv, c.frameMode || 'rmf', c.up);
     var grid = [];
     for (var j = 0; j < nv; j++) {
       var f = fr[j], v = f.v, th = twistAt(c.twist, v), s = scaleAt(c.scale, v);
@@ -994,7 +1079,11 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     { id: 'taper', zh: '收缩管（直线 + 圆 + 缩放）', cfg: { path: 'line', section: 'circle', twist: 0, scale: function (v) { return 1 - 0.55 * v; } } },
     { id: 'helix-tube', zh: '螺旋管', cfg: { path: 'helix', section: 'circle', twist: 0, scale: 0.35 } },
     { id: 'folded', zh: '折叠管（缩放过大）', cfg: { path: 'arc', section: 'circle', twist: 0, scale: 1.6 } },
-    { id: 'star-sweep', zh: '星形弯曲（S 路径 + 星 + 扭转）', cfg: { path: 'sbow', section: 'star', twist: 0.8, scale: 0.45 } }
+    { id: 'star-sweep', zh: '星形弯曲（S 路径 + 星 + 扭转）', cfg: { path: 'sbow', section: 'star', twist: 0.8, scale: 0.45 } },
+    { id: 'rose-tube', zh: '玫瑰管（螺线路径 + 玫瑰截面）', cfg: { path: 'archspiral', section: 'rose4', twist: 0, scale: 0.12 } },
+    { id: 'heart-tube', zh: '心形管（圆弧路径 + 心形截面）', cfg: { path: 'arc', section: 'cardioid', twist: 0.6, scale: 0.3 } },
+    { id: 'cusp-cycloid', zh: '摆线尖点（κ→∞，故意折叠）', cfg: { path: 'cycloid', section: 'circle', twist: 0, scale: 0.12 } },
+    { id: 'catenary-sweep', zh: '悬链扫掠（悬链线路径 + 圆截面）', cfg: { path: 'catenary', section: 'circle', twist: 0, scale: 0.18 } }
   ];
 
   function preset(id) {
@@ -1003,9 +1092,11 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
   }
 
   return {
-    version: '0.1.0',
+    version: '0.1.1',
     PATHS: PATHS,
     SECTIONS: SECTIONS,
+    LAB_PATHS: LAB_PATHS,
+    LAB_SECTIONS: LAB_SECTIONS,
     PRESETS: PRESETS,
     preset: preset,
     frames: frames,
@@ -1452,13 +1543,14 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     custom: { path: null, section: null },   // 表达式模式时保存函数
     expr: { px: 'cos(2*pi*v)', py: 'sin(2*pi*v)', pz: 'v', cx: 'cos(2*pi*u)', cy: 'sin(2*pi*u)' },
     useExpr: false,
+    frameMode: 'rmf', up: [0, 0, 1],
     view: { yaw: 0.62, pitch: 0.42 },
     persp: true,
     nv: 56, nu: 56
   };
 
   function readParams() {
-    var cfg = { path: S.path, section: S.section, twist: S.twist, scale: S.scale, nv: S.nv, nu: S.nu };
+    var cfg = { path: S.path, section: S.section, twist: S.twist, scale: S.scale, nv: S.nv, nu: S.nu, frameMode: S.frameMode, up: S.up };
     if (S.useExpr) {
       /* 表达式不合法：直接抛给 redraw 统一 catch 显示错误，不要静默回退到旧几何 */
       cfg.path = EC.path([S.expr.px, S.expr.py, S.expr.pz]);
@@ -1567,6 +1659,7 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     html += '<div class="kv"><span>截面 C(u)</span><b>' + (S.useExpr ? '表达式' : (SW.SECTIONS[S.section] ? SW.SECTIONS[S.section].zh : S.section)) + '</b></div>';
     html += '<div class="kv"><span>扭转 θ(v)</span><b>' + fmt(S.twist, 3) + ' rad（' + fmt(S.twist / DEG, 0) + '°）</b></div>';
     html += '<div class="kv"><span>缩放 s(v)</span><b>' + (typeof S.scale === 'number' ? fmt(S.scale, 3) + '（常数）' : '随 v 变化') + '</b></div>';
+    html += '<div class="kv"><span>标架</span><b>' + ({ rmf: '旋转最小（RMF）', frenet: 'Frenet', fixed: '固定向量 (0,0,1)' }[S.frameMode] || S.frameMode) + '</b></div>';
     html += '<h3>不变量与判据</h3>';
     html += '<div class="kv"><span>保形 |S−γ| = s·|C|</span><b>最大偏差 ' + inv.toExponential(1) + '</b></div>';
     html += '<div class="kv"><span>折叠判据 max s·κ</span><b>' + fmt(fold.value, 4) + (fold.folded ? ' → 折叠（>1）' : ' → 不折叠') + '</b></div>';
@@ -1601,6 +1694,11 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     html += '<h4>截面 C(u)</h4><div class="chips">';
     Object.keys(SW.SECTIONS).forEach(function (k) { html += '<button type="button" data-section="' + k + '"' + (!S.useExpr && S.section === k ? ' class="on"' : '') + '>' + SW.SECTIONS[k].zh + '</button>'; });
     html += '</div>';
+    html += '<h4>标架（法平面里的两个方向）</h4><div class="chips">';
+    [['rmf', '旋转最小（默认）'], ['frenet', 'Frenet'], ['fixed', '固定 up=(0,0,1)']].forEach(function (m) {
+      html += '<button type="button" data-frame="' + m[0] + '"' + (S.frameMode === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>';
+    });
+    html += '</div><p class="status" style="margin:2px 0 0">Frenet 在拐点会翻转（e₁ 反向）；旋转最小不会。换标架不改变保形不变量。</p>';
     html += '<h4>变化律</h4>';
     html += sliderRow('W_twist', '扭转 θ 总量（rad）', S.twist, -Math.PI, Math.PI, 0.05, '');
     html += sliderRow('W_scale', '缩放 s', S.scale, 0.2, 2, 0.02, '');
@@ -1637,6 +1735,9 @@ canvas{display:block;width:100%;border-radius:8px;background:var(--abc-bg);borde
     ['px', 'py', 'pz', 'cx', 'cy'].forEach(function (k) {
       var inp = el('ex_' + k); if (!inp) return;
       on(inp, 'input', function () { S.expr[k] = inp.value; S.useExpr = true; redraw(); });
+    });
+    c.querySelectorAll('button[data-frame]').forEach(function (b) {
+      on(b, 'click', function () { S.frameMode = b.getAttribute('data-frame'); renderControls(); wireControls(); redraw(); });
     });
     c.querySelectorAll('button[data-preset]').forEach(function (b) {
       on(b, 'click', function () {

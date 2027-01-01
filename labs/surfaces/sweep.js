@@ -50,13 +50,14 @@
     custom: { path: null, section: null },   // 表达式模式时保存函数
     expr: { px: 'cos(2*pi*v)', py: 'sin(2*pi*v)', pz: 'v', cx: 'cos(2*pi*u)', cy: 'sin(2*pi*u)' },
     useExpr: false,
+    frameMode: 'rmf', up: [0, 0, 1],
     view: { yaw: 0.62, pitch: 0.42 },
     persp: true,
     nv: 56, nu: 56
   };
 
   function readParams() {
-    var cfg = { path: S.path, section: S.section, twist: S.twist, scale: S.scale, nv: S.nv, nu: S.nu };
+    var cfg = { path: S.path, section: S.section, twist: S.twist, scale: S.scale, nv: S.nv, nu: S.nu, frameMode: S.frameMode, up: S.up };
     if (S.useExpr) {
       /* 表达式不合法：直接抛给 redraw 统一 catch 显示错误，不要静默回退到旧几何 */
       cfg.path = EC.path([S.expr.px, S.expr.py, S.expr.pz]);
@@ -165,6 +166,7 @@
     html += '<div class="kv"><span>截面 C(u)</span><b>' + (S.useExpr ? '表达式' : (SW.SECTIONS[S.section] ? SW.SECTIONS[S.section].zh : S.section)) + '</b></div>';
     html += '<div class="kv"><span>扭转 θ(v)</span><b>' + fmt(S.twist, 3) + ' rad（' + fmt(S.twist / DEG, 0) + '°）</b></div>';
     html += '<div class="kv"><span>缩放 s(v)</span><b>' + (typeof S.scale === 'number' ? fmt(S.scale, 3) + '（常数）' : '随 v 变化') + '</b></div>';
+    html += '<div class="kv"><span>标架</span><b>' + ({ rmf: '旋转最小（RMF）', frenet: 'Frenet', fixed: '固定向量 (0,0,1)' }[S.frameMode] || S.frameMode) + '</b></div>';
     html += '<h3>不变量与判据</h3>';
     html += '<div class="kv"><span>保形 |S−γ| = s·|C|</span><b>最大偏差 ' + inv.toExponential(1) + '</b></div>';
     html += '<div class="kv"><span>折叠判据 max s·κ</span><b>' + fmt(fold.value, 4) + (fold.folded ? ' → 折叠（>1）' : ' → 不折叠') + '</b></div>';
@@ -199,6 +201,11 @@
     html += '<h4>截面 C(u)</h4><div class="chips">';
     Object.keys(SW.SECTIONS).forEach(function (k) { html += '<button type="button" data-section="' + k + '"' + (!S.useExpr && S.section === k ? ' class="on"' : '') + '>' + SW.SECTIONS[k].zh + '</button>'; });
     html += '</div>';
+    html += '<h4>标架（法平面里的两个方向）</h4><div class="chips">';
+    [['rmf', '旋转最小（默认）'], ['frenet', 'Frenet'], ['fixed', '固定 up=(0,0,1)']].forEach(function (m) {
+      html += '<button type="button" data-frame="' + m[0] + '"' + (S.frameMode === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>';
+    });
+    html += '</div><p class="status" style="margin:2px 0 0">Frenet 在拐点会翻转（e₁ 反向）；旋转最小不会。换标架不改变保形不变量。</p>';
     html += '<h4>变化律</h4>';
     html += sliderRow('W_twist', '扭转 θ 总量（rad）', S.twist, -Math.PI, Math.PI, 0.05, '');
     html += sliderRow('W_scale', '缩放 s', S.scale, 0.2, 2, 0.02, '');
@@ -235,6 +242,9 @@
     ['px', 'py', 'pz', 'cx', 'cy'].forEach(function (k) {
       var inp = el('ex_' + k); if (!inp) return;
       on(inp, 'input', function () { S.expr[k] = inp.value; S.useExpr = true; redraw(); });
+    });
+    c.querySelectorAll('button[data-frame]').forEach(function (b) {
+      on(b, 'click', function () { S.frameMode = b.getAttribute('data-frame'); renderControls(); wireControls(); redraw(); });
     });
     c.querySelectorAll('button[data-preset]').forEach(function (b) {
       on(b, 'click', function () {

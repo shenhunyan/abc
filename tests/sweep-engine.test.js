@@ -119,7 +119,7 @@ function nrm(a) { return Math.hypot(a[0], a[1], a[2]); }
 
 /* 8. 预设一致性 + 错误路径 */
 {
-  ok('7 个预设可扫掠', SW.PRESETS.length === 7 && SW.PRESETS.every((p) => !!SW.preset(p.id).cfg));
+  ok('11 个预设可扫掠', SW.PRESETS.length === 11 && SW.PRESETS.every((p) => !!SW.preset(p.id).cfg));
   let threw = false;
   try { SW.sample({ path: 'nope', section: 'circle' }); } catch (e) { threw = e.code === 'BAD_PATH'; }
   ok('未知路径 → BAD_PATH', threw);
@@ -130,6 +130,49 @@ function nrm(a) { return Math.hypot(a[0], a[1], a[2]); }
   try { SW.frames(SW.PATHS.line.fn, 1); } catch (e) { threw = e.code === 'BAD_SAMPLES'; }
   ok('样本数 < 2 → BAD_SAMPLES', threw);
   ok('sample 返回 grid 维度正确', (() => { const s = SW.sample({ path: 'line', section: 'circle', nv: 12, nu: 8 }); return s.grid.length === 12 && s.grid[0].length === 8; })());
+}
+
+
+/* 9. 标架模式：Frenet 在拐点翻转，RMF 不翻转（这是「为什么用旋转最小标架」的数值证据） */
+{
+  const path = SW.PATHS.sbow.fn;
+  function minAdj(fr) {
+    let m = 2;
+    for (let i = 1; i < fr.length; i++) {
+      const d = fr[i].e1[0] * fr[i - 1].e1[0] + fr[i].e1[1] * fr[i - 1].e1[1] + fr[i].e1[2] * fr[i - 1].e1[2];
+      m = Math.min(m, d);
+    }
+    return m;
+  }
+  const r = SW.frames(path, 80, 'rmf'), f = SW.frames(path, 80, 'frenet'), x = SW.frames(path, 80, 'fixed', [0, 0, 1]);
+  ok('RMF 相邻帧不翻转（min dot > 0.9）', minAdj(r) > 0.9, minAdj(r).toFixed(3));
+  ok('Frenet 在拐点翻转（min dot ≈ −1）', minAdj(f) < -0.9, minAdj(f).toFixed(3));
+  ok('固定向量标架不翻转', minAdj(x) > 0.9, minAdj(x).toFixed(3));
+  /* 三种标架下保形不变量都是 0（标架只改变姿态，不改变到路径的距离） */
+  for (const m of ['rmf', 'frenet', 'fixed']) {
+    const cfg = { path: 'helix', section: 'circle', twist: 0, scale: 0.35, frameMode: m, nv: 32, nu: 24 };
+    const sm = SW.sample(cfg);
+    ok('标架 ' + m + ' 下保形不变量仍为 0', SW.shapeInvariant(cfg, sm) < 1e-9, SW.shapeInvariant(cfg, sm).toExponential(1));
+  }
+}
+
+/* 10. 曲线实验室接入：7 个截面 + 5 个路径可扫掠，曲线族本身闭合/不闭合如实标注 */
+{
+  const keys = Object.keys(SW.LAB_SECTIONS), pk = Object.keys(SW.LAB_PATHS);
+  ok('接入 7 个曲线实验室截面', keys.length === 7, keys.join(','));
+  ok('接入 5 个曲线实验室路径', pk.length === 5, pk.join(','));
+  /* 每个新截面扫掠后保形不变量为 0（在各自缩放下） */
+  for (const k of keys) {
+    const cfg = { path: 'line', section: k, twist: 0, scale: 0.3, nv: 8, nu: 32 };
+    const sm = SW.sample(cfg);
+    const err = SW.shapeInvariant(cfg, sm);
+    ok('截面 ' + k + ' 保形不变量 = 0', err < 1e-9, err.toExponential(1));
+  }
+  /* 新预设无形状错误；cusp-cycloid 故意折叠（κ→∞） */
+  ok('cusp-cycloid 判为折叠（摆线尖点 κ→∞）', SW.foldCheck(SW.preset('cusp-cycloid').cfg).folded === true);
+  ok('heart-tube 不折叠', SW.foldCheck(SW.preset('heart-tube').cfg).folded === false);
+  ok('rose-tube 不折叠', SW.foldCheck(SW.preset('rose-tube').cfg).folded === false);
+  ok('catenary-sweep 不折叠', SW.foldCheck(SW.preset('catenary-sweep').cfg).folded === false);
 }
 
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

@@ -54,7 +54,17 @@ window.addEventListener('load', function () {
     ok('信息面板有折叠判据', document.querySelector('#info').textContent.indexOf('折叠判据') >= 0);
     ok('信息面板有保形不变量', document.querySelector('#info').textContent.indexOf('保形') >= 0);
     // 控件存在
-    ok('预设按钮 7 个', document.querySelectorAll('#controls button[data-preset]').length === 7);
+    ok('预设按钮 11 个', document.querySelectorAll('#controls button[data-preset]').length === 11, String(document.querySelectorAll('#controls button[data-preset]').length));
+    // 标架切换：切到 Frenet 后 state.frameMode 变了，换回 RMF
+    var fbtn = document.querySelector('#controls button[data-frame="frenet"]');
+    ok('标架按钮 3 个', document.querySelectorAll('#controls button[data-frame]').length === 3);
+    fbtn.click();
+    ok('切 Frenet 后 frameMode=frenet', S.frameMode === 'frenet');
+    document.querySelector('#controls button[data-frame="rmf"]').click();
+    ok('切回 RMF', S.frameMode === 'rmf');
+    // 曲线实验室路径/截面已出现在按钮里
+    ok('路径按钮含曲线实验室路径（悬链/摆线/螺线）', document.querySelector('#controls button[data-path="catenary"]') && document.querySelector('#controls button[data-path="archspiral"]'));
+    ok('截面按钮含曲线实验室截面（玫瑰/心形/双纽）', !!document.querySelector('#controls button[data-section="rose4"]') && !!document.querySelector('#controls button[data-section="cardioid"]'));
     ok('表达式输入框 5 个', document.querySelectorAll('#controls input[id^="ex_"]').length === 5);
     ok('先预测再验证问答存在', document.querySelectorAll('#info details.qa').length >= 1);
   } catch (e) {
