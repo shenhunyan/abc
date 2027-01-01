@@ -20,14 +20,21 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # ABC/
-ROOT = os.path.dirname(HERE)                                         # workspace
+ROOT = os.path.dirname(HERE)                                         # 仓库根（独立仓库 = ABC 本身；工作区 = 上一级）
+# 这个脚本必须两种布局都能跑：
+#   1) ABC 独立仓库：HERE 就是仓库根，vendor/math-map 是 submodule
+#   2) ABC 在工作区里：ROOT 是工作区，math-map/ 是兄弟目录，vendor/math-map 可能不存在
+def _first(*cands):
+    for c in cands:
+        if c and os.path.exists(c):
+            return c
+    return cands[-1]
+
+_MM = _first(os.path.join(HERE, 'vendor', 'math-map'), os.path.join(ROOT, 'math-map'))
 LOOP_JSON = os.path.join(HERE, 'loops', 'projection-loss', 'loop.json')
 SNAP = os.path.join(HERE, 'data', 'mathmap-snapshot.json')
-# math-map 的来源：优先 ABC/vendor/math-map（git submodule，只读上游），回退工作区根 math-map/
-_SUB = os.path.join(ROOT, 'ABC', 'vendor', 'math-map')
-_OLD = os.path.join(ROOT, 'math-map')
-MM_DEFS = os.path.join(_SUB, 'data', 'defs.json') if os.path.exists(os.path.join(_SUB, 'data', 'defs.json')) else os.path.join(_OLD, 'data', 'defs.json')
-MM_NODES = os.path.join(_SUB, 'data', 'nodes.json') if os.path.exists(os.path.join(_SUB, 'data', 'nodes.json')) else os.path.join(_OLD, 'data', 'nodes.json')
+MM_DEFS = os.path.join(_MM, 'data', 'defs.json')
+MM_NODES = os.path.join(_MM, 'data', 'nodes.json')
 
 KEEP = ('d', 'e', 't', 's', 'w', 'l')
 

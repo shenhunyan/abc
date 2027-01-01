@@ -7,19 +7,24 @@ const fs = require('fs');
 const path = require('path');
 const LG = require(path.join(__dirname, '..', 'core', 'loop-grade.js'));
 
-const ROOT = path.join(__dirname, '..', '..');
-const LOOP = JSON.parse(fs.readFileSync(path.join(ROOT, 'ABC', 'loops', 'projection-loss', 'loop.json'), 'utf8'));
-/* 定义/节点：优先 ABC/data/mathmap-snapshot.json（独立可跑），回退 math-map 工作树 */
-const SNAP_P = path.join(ROOT, 'ABC', 'data', 'mathmap-snapshot.json');
+const HERE = path.join(__dirname, '..');                 // ABC/
+const LOOP = JSON.parse(fs.readFileSync(path.join(HERE, 'loops', 'projection-loss', 'loop.json'), 'utf8'));
+/* 定义/节点来源（按优先级）：ABC/data 快照 → vendor/math-map（submodule）→ 兄弟目录 math-map（工作区） */
+const SNAP_P = path.join(HERE, 'data', 'mathmap-snapshot.json');
+const SUB_P = path.join(HERE, 'vendor', 'math-map', 'data');
+const SIB_P = path.join(HERE, '..', 'math-map', 'data');
 let DEFS, NODES;
 if (fs.existsSync(SNAP_P)) {
   const snap = JSON.parse(fs.readFileSync(SNAP_P, 'utf8'));
   DEFS = {};
   for (const [id, v] of Object.entries(snap.defs)) DEFS[v.key || id] = Object.assign({ id }, v);
   NODES = snap.nodes.map(n => ({ id: n.id, k: n.k }));
+} else if (fs.existsSync(path.join(SUB_P, 'defs.json'))) {
+  DEFS = JSON.parse(fs.readFileSync(path.join(SUB_P, 'defs.json'), 'utf8')).defs;
+  NODES = JSON.parse(fs.readFileSync(path.join(SUB_P, 'nodes.json'), 'utf8')).nodes;
 } else {
-  DEFS = JSON.parse(fs.readFileSync(path.join(ROOT, 'math-map', 'data', 'defs.json'), 'utf8')).defs;
-  NODES = JSON.parse(fs.readFileSync(path.join(ROOT, 'math-map', 'data', 'nodes.json'), 'utf8')).nodes;
+  DEFS = JSON.parse(fs.readFileSync(path.join(SIB_P, 'defs.json'), 'utf8')).defs;
+  NODES = JSON.parse(fs.readFileSync(path.join(SIB_P, 'nodes.json'), 'utf8')).nodes;
 }
 const defIds = new Set(Object.values(DEFS).map(d => d.id));
 const nodeIds = new Set(NODES.map(n => n.id));

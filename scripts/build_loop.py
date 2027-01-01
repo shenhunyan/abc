@@ -33,6 +33,7 @@ OUT = os.path.join(HERE, 'dist', 'projection-loop.html')
 OUT_MM = os.path.join(HERE, 'dist', 'math-map.html')          # 仅用于兼容旧调用，不再写
 MM_DEFS = os.path.join(HERE, 'vendor', 'math-map', 'data', 'defs.json')  # 回退源（submodule）
 MM_DEFS_OLD = os.path.join(ROOT, 'math-map', 'data', 'defs.json')       # 再回退（工作区根）
+MM_DEFS_OLD2 = os.path.join(os.path.dirname(HERE), 'math-map', 'data', 'defs.json')  # 独立仓库时的兄弟目录
 SNAPSHOT = os.path.join(HERE, 'data', 'mathmap-snapshot.json')  # 首选源
 
 
@@ -107,7 +108,7 @@ def load_defs():
     if os.path.exists(SNAPSHOT):
         snap = json.load(io.open(SNAPSHOT, encoding='utf-8'))
         return snap.get('defs', {}), 'ABC/data/mathmap-snapshot.json'
-    src = next((p for p in (MM_DEFS, MM_DEFS_OLD) if os.path.exists(p)), None)
+    src = next((p for p in (MM_DEFS, MM_DEFS_OLD, MM_DEFS_OLD2) if os.path.exists(p)), None)
     if src is None:
         raise SystemExit('找不到 math-map 定义：既没有 data/mathmap-snapshot.json 也没有 vendor/math-map 或 math-map/data/defs.json。'
                          '先跑 python ABC/scripts/snapshot_mathmap.py')
