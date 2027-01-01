@@ -23,8 +23,11 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # ABC/
 ROOT = os.path.dirname(HERE)                                         # workspace
 LOOP_JSON = os.path.join(HERE, 'loops', 'projection-loss', 'loop.json')
 SNAP = os.path.join(HERE, 'data', 'mathmap-snapshot.json')
-MM_DEFS = os.path.join(ROOT, 'math-map', 'data', 'defs.json')
-MM_NODES = os.path.join(ROOT, 'math-map', 'data', 'nodes.json')
+# math-map 的来源：优先 ABC/vendor/math-map（git submodule，只读上游），回退工作区根 math-map/
+_SUB = os.path.join(ROOT, 'ABC', 'vendor', 'math-map')
+_OLD = os.path.join(ROOT, 'math-map')
+MM_DEFS = os.path.join(_SUB, 'data', 'defs.json') if os.path.exists(os.path.join(_SUB, 'data', 'defs.json')) else os.path.join(_OLD, 'data', 'defs.json')
+MM_NODES = os.path.join(_SUB, 'data', 'nodes.json') if os.path.exists(os.path.join(_SUB, 'data', 'nodes.json')) else os.path.join(_OLD, 'data', 'nodes.json')
 
 KEEP = ('d', 'e', 't', 's', 'w', 'l')
 
@@ -56,7 +59,7 @@ def build():
     return {
         'schemaVersion': '0.1.0',
         'note': 'ABC 需要的 math-map 最小快照（闭环引用的 15 条定义正文 + 节点标题）。由 scripts/snapshot_mathmap.py 生成，不要手改。',
-        'source': 'math-map/data/defs.json + nodes.json',
+        'source': 'math-map@' + 'vendor/math-map (submodule) 或工作区 math-map/ · data/defs.json + nodes.json',
         'defs': out_defs,
         'nodes': out_nodes
     }

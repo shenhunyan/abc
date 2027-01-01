@@ -31,7 +31,8 @@ INDEX = os.path.join(LOOP_DIR, 'index.html')
 DATA_JS = os.path.join(LOOP_DIR, 'loop-data.js')
 OUT = os.path.join(HERE, 'dist', 'projection-loop.html')
 OUT_MM = os.path.join(HERE, 'dist', 'math-map.html')          # 仅用于兼容旧调用，不再写
-MM_DEFS = os.path.join(ROOT, 'math-map', 'data', 'defs.json')  # 回退源
+MM_DEFS = os.path.join(HERE, 'vendor', 'math-map', 'data', 'defs.json')  # 回退源（submodule）
+MM_DEFS_OLD = os.path.join(ROOT, 'math-map', 'data', 'defs.json')       # 再回退（工作区根）
 SNAPSHOT = os.path.join(HERE, 'data', 'mathmap-snapshot.json')  # 首选源
 
 
@@ -102,22 +103,23 @@ KEEP = ('k', 'e', 'd', 't', 's', 'w', 'l')
 
 
 def load_defs():
-    """返回 ({id: {'key':…, 'd':…}}, 来源说明)。优先快照，回退工作树，再回退报错。"""
+    """返回 ({id: {'key':…, 'd':…}}, 来源说明)。优先快照，回退 vendor submodule，再回退工作区根。"""
     if os.path.exists(SNAPSHOT):
         snap = json.load(io.open(SNAPSHOT, encoding='utf-8'))
         return snap.get('defs', {}), 'ABC/data/mathmap-snapshot.json'
-    if os.path.exists(MM_DEFS):
-        defs = json.load(io.open(MM_DEFS, encoding='utf-8'))['defs']
-        by_id = {}
-        for k, v in defs.items():
-            rec = {'key': k}
-            for f in KEEP:
-                if f in v:
-                    rec[f] = v[f]
-            by_id[v['id']] = rec
-        return by_id, 'math-map/data/defs.json'
-    raise SystemExit('找不到 math-map 定义：既没有 data/mathmap-snapshot.json 也没有 math-map/data/defs.json。'
-                     '先跑 python ABC/scripts/snapshot_mathmap.py')
+    src = next((p for p in (MM_DEFS, MM_DEFS_OLD) if os.path.exists(p)), None)
+    if src is None:
+        raise SystemExit('找不到 math-map 定义：既没有 data/mathmap-snapshot.json 也没有 vendor/math-map 或 math-map/data/defs.json。'
+                         '先跑 python ABC/scripts/snapshot_mathmap.py')
+    defs = json.load(io.open(src, encoding='utf-8'))['defs']
+    by_id = {}
+    for k, v in defs.items():
+        rec = {'key': k}
+        for f in KEEP:
+            if f in v:
+                rec[f] = v[f]
+        by_id[v['id']] = rec
+    return by_id, src
 
 
 def build_data():

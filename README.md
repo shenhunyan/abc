@@ -1,4 +1,4 @@
-# ABC · A Beautiful Curve — 维度实验室 v0.10 · 曲面实验室 v0.11 · 生成器 v0.12 · 拟合/地图 v0.13 · 转换/鲁棒 v0.14 · 首页 v0.15 · 独立化 v0.16
+# ABC · A Beautiful Curve — 维度实验室 v0.10 · 曲面实验室 v0.11 · 生成器 v0.12 · 拟合/地图 v0.13 · 转换/鲁棒 v0.14 · 首页 v0.15 · 独立化 v0.16 · git + submodule v0.17
 
 > 按 `长期工作计划.md` §11 实现：ABC 独立工程 + 数学对象标准 + 无 DOM 的 N 维计算内核 + 维度实验室九个实验（A–I），对应标准实验 D01–D03、D05–D12（D04 由实验 B 的三视图覆盖）。
 > v0.4 拖拽改观察方向、透视三维视窗、三叶结投影（D09）；v0.5 高维球切片（D08）与增强 SVG 导出；v0.6「一个投影，多个三维来源」（D11）；v0.7 傅里叶曲线的高维来源（D10）与自动寻找观察方向（D12）；
@@ -403,3 +403,15 @@ python ABC/scripts/run_tests.py              # 全部：14+13+12+16+79+32+36+17+
 - **为什么不用 submodule（现在）**：工作区**没有 git 仓库**（ABC 与 workspace 根都没有 `.git`）。等 ABC 入 git 后，正确形态是 `git submodule add` 把 math-map 挂成只读子目录，`snapshot_mathmap.py --check` 进 CI 盯快照是否过期。
 - **快照口径**：只抽闭环用到的 15 条（`d/e/t/s/w/l` + key）与节点 id/标题；`snapshot_mathmap.py --check` 会比对快照与 math-map 当前数据是否一致（不一致退出码 1，适合 CI）。
 - **仍未做**：math-map 自己的 `dist/math-map.html` 有 5 条指向 `index.html / variations.html / fitting-lab.html / diagnose.html` 的死链（属 math-map 单文件旧问题），本轮未修，也不该由 ABC 修。
+
+## git 入库与 math-map submodule（v0.17）
+
+- **首个提交**：`022ddc3`（71 个文件，tag `v0.16`），分支 `main`，提交人 `shenhunyan`。
+  - CI：`.github/workflows/ci.yml`（ubuntu + Node 22 + Python 3.11 + Chrome）：三步——重建全部单文件产物 → 确认 git 无漂移 → 全量测试（17 组）。
+  - `.gitattributes`：`* text=auto eol=lf`（仓库里统一 LF；工作树在 Windows 上仍是 CRLF 检出，git 会提示转换，已接受）。
+  - `.gitignore`：`dist/_*.png`（实验截图不入库）、`__pycache__`；`dist/*.html` 与 `data/mathmap-snapshot.json` 入库。
+- **submodule**：`vendor/math-map` 指向 `git@github.com:shenhunyan/math-map.git`，当前 **b36e2b3**（v1.43-1，与 math-map 线上 main 同步）；`git submodule status` 可查。
+  - `snapshot_mathmap.py` 与 `build_loop.py` 的快照/回退源现在**优先 vendor/math-map**，再回退工作区根 `math-map/`；`--check` 对 submodule 数据实测一致（15 条定义 / 15 节点）。
+  - 更新上游：`git submodule update --remote vendor/math-map` → 重跑 `snapshot_mathmap.py`。
+- **注意**：submodule 用 SSH URL（`git@github.com:`），CI 里 checkout 子模块需要 SSH 或改用 HTTPS 的 `.gitmodules`；当前 CI 尚未拉 submodule（测试只依赖快照，不依赖 submodule —— 快照一致检查在 CI 里是「提示而非失败」，因为 CI checkout 默认不带子模块）。
+- **仍未做**：推送到 GitHub 远端（ABC 还没建 remote）；CI 实跑验证；math-map 单文件自带的 5 条死链（不归 ABC）。

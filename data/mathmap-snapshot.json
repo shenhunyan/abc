@@ -1,7 +1,7 @@
 {
  "schemaVersion": "0.1.0",
  "note": "ABC 需要的 math-map 最小快照（闭环引用的 15 条定义正文 + 节点标题）。由 scripts/snapshot_mathmap.py 生成，不要手改。",
- "source": "math-map/data/defs.json + nodes.json",
+ "source": "math-map@vendor/math-map (submodule) 或工作区 math-map/ · data/defs.json + nodes.json",
  "defs": {
   "def_204": {
    "key": "映射",
