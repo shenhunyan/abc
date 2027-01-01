@@ -81,6 +81,10 @@ def build_hub():
     with open(OUT_HUB, 'w', encoding='utf-8', newline='\n') as f:
         f.write(out_html)
     print('built', OUT_HUB, len(out_html), 'chars')
+    # 站点根：https://<user>.github.io/abc/ 需要 index.html（否则 404），复制一份首页
+    with open(os.path.join(os.path.dirname(OUT_HUB), 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(out_html)
+    print('built', os.path.join(os.path.dirname(OUT_HUB), 'index.html'), len(out_html), 'chars')
 
 
 def main():
