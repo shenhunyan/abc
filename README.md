@@ -428,3 +428,16 @@ python ABC/scripts/run_tests.py              # 全部：14+13+12+16+79+32+36+17+
 - **Pages**（`.github/workflows/pages.yml`）：workflow 模式，上传 `dist/` 作为 artifact 部署 → **https://shenhunyan.github.io/abc/**。
 - **独立仓库布局修复**：CI 在 `$GITHUB_WORKSPACE` 检出，没有兄弟目录 `math-map/`。所以 `snapshot_mathmap.py`（`_first(HERE/vendor/math-map, ROOT/math-map)`）、`build_loop.py` 回退链（快照 → vendor → 兄弟 → 工作区根）、`loop.test.js`（固定 `HERE=ABC/`）都改成**两种布局都能跑**；本地实测另外用临时目录模拟独立仓库布局，`snapshot_mathmap.py --check` 与 `build_loop.py` 都 rc=0。
 - **已知**：Pages 首次部署完成前 `https://shenhunyan.github.io/abc/` 可能 404（需等 Actions 的 deploy 步骤结束）；`docs/` 与 `dist/` 的页面都以 `dist/` 为站点根，跨页链接是相对路径（`abc-hub.html` ↔ `surface-lab.html` …）。
+
+## 发布记录
+
+| 版本 | 内容 | 线上 |
+|---|---|---|
+| v0.18 | GitHub 仓库 + CI + Pages 上线；`dist/index.html` 首页副本；README 线上地址 | https://shenhunyan.github.io/abc/ |
+| v0.17 | math-map submodule（vendor/math-map, b36e2b3）；快照/构建回退链支持 submodule | — |
+| v0.16 | ABC 首次入 git（71 文件）；17 组测试全绿；不复制 math-map 单文件 | — |
+
+发布产物（GitHub Release 附件 `abc-v0.18.zip`）包含 `dist/` 下 8 个单文件 HTML：
+`index.html`（同 abc-hub.html）、`surface-lab.html`、`sweep-lab.html`、`surface-fit.html`、
+`surface-convert.html`、`surface-map.html`、`projection-loop.html`、`dimension-lab.html`。
+双击任一即离线可用（零依赖）。
