@@ -7,7 +7,9 @@
 > **v0.10 节点学习页（五段式）样板**：每个知识节点可以有 `content/<nodeId>.json`（直觉 / 讲解 / 例子+反例 / 动手（带预设的实验）/ 小练（送分题）→ 检验），页面内嵌，不再“只指路不教”；目前只写了 `N10 线性映射（核与像）` 一个样板（`status: draft`），其余 15 个节点显示「讲解待补」。
 > 未改动 `fit-engine/` 与 `math-map/` 任何文件；MathMap 的「投影」词条尚未补，闭环里以显式**缺口节点 N15** 标注（自拟最小定义）。
 
-> **线上地址**：https://shenhunyan.github.io/abc/ （总入口 → 各实验室）· 仓库 https://github.com/shenhunyan/abc
+> **线上地址**：https://shenhunyan.github.io/abc/ （总入口 `index.html` = 首页）· 仓库 https://github.com/shenhunyan/abc
+>
+> 线上页面：`abc-hub.html`（同 `index.html`）· `surface-lab.html` · `sweep-lab.html` · `surface-fit.html` · `surface-convert.html` · `surface-map.html` · `projection-loop.html` · `dimension-lab.html`（全部 200，2027-01-01 实测）
 
 ## 怎么打开
 
